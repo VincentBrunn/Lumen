@@ -1,0 +1,675 @@
+{
+  "format": 1,
+  "about": "Shared protocol examples. Both the firmware native tests (firmware/test/test_fixtures) and the TypeScript tests load this file. Rules: docs/bench/protocol.md, section Fixtures.",
+  "fw": "0.1.0",
+  "proto": 1,
+  "boot_ms": 100,
+  "commands": [
+    "hello",
+    "ping",
+    "stop",
+    "cfg.get",
+    "cfg.set",
+    "cfg.save",
+    "cfg.reset",
+    "bench.read",
+    "bench.watch",
+    "bench.identify",
+    "bench.i2c.scan",
+    "bench.enable",
+    "bench.adv",
+    "bench.rot",
+    "bench.servo.attach",
+    "bench.servo",
+    "bench.servo.mark",
+    "bench.servo.clear",
+    "bench.servo.release",
+    "bench.tare",
+    "bench.zero",
+    "bench.debug",
+    "bench.pins",
+    "bench.pulse"
+  ],
+  "default_cfg": {"v": 1, "invert": {"enable": false, "advDir": false, "rotDir": false, "servo": false, "advHome": false, "rotHome": false, "force": false, "depth": false}, "servo": {"minUs": 600, "maxUs": 2400, "startUs": 1500, "inSet": false, "outSet": false}},
+  "cases": [
+    {
+      "name": "hello reports firmware, protocol and mode",
+      "steps": [
+        {"send": {"cmd": "hello", "id": 1}, "expect": [{"ev": "hello", "id": 1, "fw": "0.1.0", "proto": 1, "mode": "bench", "board": "esp32-s3", "reset": "*", "uptime": "*"}, {"ev": "ack", "id": 1, "ok": true}]}
+      ]
+    },
+    {
+      "name": "hello without an id answers with id null",
+      "steps": [
+        {"send": {"cmd": "hello"}, "expect": [{"ev": "hello", "id": null, "proto": 1}, {"ev": "ack", "id": null, "ok": true}]}
+      ]
+    },
+    {
+      "name": "ping is acknowledged",
+      "steps": [
+        {"send": {"cmd": "ping", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true}], "never": [{"ev": "err"}]}
+      ]
+    },
+    {
+      "name": "a command without an id is refused",
+      "steps": [
+        {"send": {"cmd": "ping"}, "expect": [{"ev": "err", "id": null, "code": "bad_id"}]}
+      ]
+    },
+    {
+      "name": "an id that is not a whole number is refused",
+      "steps": [
+        {"send": {"cmd": "ping", "id": "seven"}, "expect": [{"ev": "err", "id": null, "code": "bad_id"}]},
+        {"send": {"cmd": "ping", "id": 1.5}, "expect": [{"ev": "err", "id": null, "code": "bad_id"}]},
+        {"send": {"cmd": "ping", "id": -1}, "expect": [{"ev": "err", "id": null, "code": "bad_id"}]}
+      ]
+    },
+    {
+      "name": "an unknown command is refused",
+      "steps": [
+        {"send": {"cmd": "bench.dance", "id": 1}, "expect": [{"ev": "err", "id": 1, "code": "unknown_cmd"}]}
+      ]
+    },
+    {
+      "name": "a line without cmd is refused",
+      "steps": [
+        {"send": {"id": 3}, "expect": [{"ev": "err", "id": 3, "code": "bad_cmd"}]}
+      ]
+    },
+    {
+      "name": "a line that is not a JSON object is refused",
+      "steps": [
+        {"raw": "hello there", "expect": [{"ev": "err", "id": null, "code": "bad_json"}]},
+        {"raw": "[1,2,3]", "expect": [{"ev": "err", "id": null, "code": "bad_json"}]},
+        {"raw": "{\"cmd\":\"ping\",\"id\":1", "expect": [{"ev": "err", "id": null, "code": "bad_json"}]}
+      ]
+    },
+    {
+      "name": "a line longer than 512 bytes is dropped whole",
+      "steps": [
+        {"raw": "{\"cmd\":\"ping\",\"id\":1,\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}", "expect": [{"ev": "err", "id": null, "code": "too_long"}]},
+        {"send": {"cmd": "ping", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true}]}
+      ]
+    },
+    {
+      "name": "cfg.get returns the defaults on a fresh board",
+      "steps": [
+        {"send": {"cmd": "cfg.get", "id": 1}, "expect": [{"ev": "cfg", "id": 1, "saved": true, "cfg": {"v": 1, "invert": {"enable": false, "advDir": false, "rotDir": false, "servo": false, "advHome": false, "rotHome": false, "force": false, "depth": false}, "servo": {"minUs": 600, "maxUs": 2400, "startUs": 1500, "inSet": false, "outSet": false}}}, {"ev": "ack", "id": 1, "ok": true}]}
+      ]
+    },
+    {
+      "name": "cfg.set changes one flag in RAM; cfg.save stores it",
+      "steps": [
+        {"send": {"cmd": "cfg.set", "id": 1, "key": "invert.advDir", "value": true}, "expect": [{"ev": "cfg", "id": 1, "saved": false, "cfg": {"invert": {"advDir": true}}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "cfg.save", "id": 2}, "expect": [{"ev": "cfg", "id": 2, "saved": true, "cfg": {"invert": {"advDir": true}}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "cfg.get", "id": 3}, "expect": [{"ev": "cfg", "id": 3, "saved": true, "cfg": {"invert": {"advDir": true, "rotDir": false}}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "cfg.set refuses unknown keys, wrong types and bad ranges",
+      "steps": [
+        {"send": {"cmd": "cfg.set", "id": 1, "key": "invert.banana", "value": true}, "expect": [{"ev": "err", "id": 1, "code": "unknown_key"}]},
+        {"send": {"cmd": "cfg.set", "id": 2, "key": "invert.advDir", "value": 1}, "expect": [{"ev": "err", "id": 2, "code": "bad_arg"}]},
+        {"send": {"cmd": "cfg.set", "id": 3, "key": "servo.minUs", "value": "low"}, "expect": [{"ev": "err", "id": 3, "code": "bad_arg"}]},
+        {"send": {"cmd": "cfg.set", "id": 4, "key": "invert.advDir"}, "expect": [{"ev": "err", "id": 4, "code": "bad_arg"}]},
+        {"send": {"cmd": "cfg.set", "id": 5, "value": true}, "expect": [{"ev": "err", "id": 5, "code": "bad_arg"}]},
+        {"send": {"cmd": "cfg.set", "id": 6, "key": "servo.minUs", "value": 500}, "expect": [{"ev": "err", "id": 6, "code": "out_of_range"}]},
+        {"send": {"cmd": "cfg.set", "id": 7, "key": "servo.maxUs", "value": 2401}, "expect": [{"ev": "err", "id": 7, "code": "out_of_range"}]},
+        {"send": {"cmd": "cfg.set", "id": 8, "key": "servo.minUs", "value": 2380}, "expect": [{"ev": "err", "id": 8, "code": "out_of_range"}]},
+        {"send": {"cmd": "cfg.get", "id": 9}, "expect": [{"ev": "cfg", "id": 9, "saved": true, "cfg": {"v": 1, "invert": {"enable": false, "advDir": false, "rotDir": false, "servo": false, "advHome": false, "rotHome": false, "force": false, "depth": false}, "servo": {"minUs": 600, "maxUs": 2400, "startUs": 1500, "inSet": false, "outSet": false}}}, {"ev": "ack", "id": 9, "ok": true}]}
+      ]
+    },
+    {
+      "name": "cfg.set accepts servo limits inside the hard envelope",
+      "steps": [
+        {"send": {"cmd": "cfg.set", "id": 1, "key": "servo.minUs", "value": 900}, "expect": [{"ev": "cfg", "id": 1, "cfg": {"servo": {"minUs": 900}}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "cfg.set", "id": 2, "key": "servo.maxUs", "value": 2100}, "expect": [{"ev": "cfg", "id": 2, "cfg": {"servo": {"minUs": 900, "maxUs": 2100}}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "cfg.set", "id": 3, "key": "servo.startUs", "value": 1400}, "expect": [{"ev": "cfg", "id": 3, "cfg": {"servo": {"startUs": 1400}}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "cfg.reset restores and stores the defaults",
+      "steps": [
+        {"send": {"cmd": "cfg.set", "id": 1, "key": "invert.rotDir", "value": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "cfg.save", "id": 2}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "cfg.reset", "id": 3}, "expect": [{"ev": "cfg", "id": 3, "saved": true, "cfg": {"v": 1, "invert": {"enable": false, "advDir": false, "rotDir": false, "servo": false, "advHome": false, "rotHome": false, "force": false, "depth": false}, "servo": {"minUs": 600, "maxUs": 2400, "startUs": 1500, "inSet": false, "outSet": false}}}, {"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "cfg.get", "id": 4}, "expect": [{"ev": "cfg", "id": 4, "saved": true, "cfg": {"v": 1, "invert": {"enable": false, "advDir": false, "rotDir": false, "servo": false, "advHome": false, "rotHome": false, "force": false, "depth": false}, "servo": {"minUs": 600, "maxUs": 2400, "startUs": 1500, "inSet": false, "outSet": false}}}, {"ev": "ack", "id": 4, "ok": true}]}
+      ]
+    },
+    {
+      "name": "cfg.set is refused while something moves",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 5}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "cfg.set", "id": 2, "key": "invert.advDir", "value": true}, "expect": [{"ev": "err", "id": 2, "code": "busy"}]},
+        {"send": {"cmd": "cfg.save", "id": 3}, "expect": [{"ev": "err", "id": 3, "code": "busy"}]},
+        {"send": {"cmd": "cfg.reset", "id": 4}, "expect": [{"ev": "err", "id": 4, "code": "busy"}]},
+        {"send": {"cmd": "stop", "id": 5}, "expect": [{"ev": "ack", "id": 5, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.read shows the safe boot state",
+      "steps": [
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "t": "*", "en": false, "adv": {"mm": 0, "mv": false}, "rot": {"deg": 0, "mv": false}, "servo": {"on": false, "mv": false, "at": ""}, "advHome": {"raw": 0, "on": false, "n": 0}, "rotHome": {"raw": 0, "on": false, "n": 0}, "force": {"ok": true, "raw": 84000, "val": 84000, "noise": 0, "rail": false}, "depth": {"ok": true, "mag": "ok", "raw": 1000, "deg": 0, "agc": "*"}}, {"ev": "ack", "id": 1, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.watch streams io events until it is turned off",
+      "steps": [
+        {"send": {"cmd": "bench.watch", "id": 1, "on": true, "hz": 10}, "wait_ms": 450, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "io"}, {"ev": "io"}, {"ev": "io"}]},
+        {"send": {"cmd": "bench.watch", "id": 2, "on": false}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "ping", "id": 3}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 3, "ok": true}], "never": [{"ev": "io"}]}
+      ]
+    },
+    {
+      "name": "bench.watch checks its arguments",
+      "steps": [
+        {"send": {"cmd": "bench.watch", "id": 1}, "expect": [{"ev": "err", "id": 1, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.watch", "id": 2, "on": "yes"}, "expect": [{"ev": "err", "id": 2, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.watch", "id": 3, "on": true, "hz": 50}, "expect": [{"ev": "err", "id": 3, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.watch", "id": 4, "on": true, "hz": 0}, "expect": [{"ev": "err", "id": 4, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.watch", "id": 5, "on": true, "hz": "fast"}, "expect": [{"ev": "err", "id": 5, "code": "bad_arg"}]}
+      ]
+    },
+    {
+      "name": "bench.identify blinks for 3 s and then says done",
+      "steps": [
+        {"send": {"cmd": "bench.identify", "id": 1}, "wait_ms": 1500, "expect": [{"ev": "ack", "id": 1, "ok": true}], "never": [{"ev": "done"}]},
+        {"send": {"cmd": "ping", "id": 2}, "wait_ms": 1700, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 1, "what": "identify"}]}
+      ]
+    },
+    {
+      "name": "bench.i2c.scan finds the AS5600 at 0x36",
+      "steps": [
+        {"send": {"cmd": "bench.i2c.scan", "id": 1}, "wait_ms": 300, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "i2c", "id": 1, "bus": "ok", "found": [54]}]}
+      ]
+    },
+    {
+      "name": "bench.i2c.scan with the AS5600 unplugged finds nothing",
+      "init": {"as5600_missing": true},
+      "steps": [
+        {"send": {"cmd": "bench.i2c.scan", "id": 1}, "wait_ms": 300, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "i2c", "id": 1, "bus": "ok", "found": []}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "depth": {"ok": false, "mag": "none"}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.i2c.scan on a stuck bus stops early and says so",
+      "init": {"i2c_stuck": true},
+      "steps": [
+        {"send": {"cmd": "bench.i2c.scan", "id": 1}, "wait_ms": 300, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "i2c", "id": 1, "bus": "stuck", "found": []}]}
+      ]
+    },
+    {
+      "name": "bench.enable energises and releases both drivers",
+      "steps": [
+        {"send": {"cmd": "bench.enable", "id": 1, "on": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "en": true}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.enable", "id": 3, "on": false}, "expect": [{"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "en": false}, {"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "bench.enable", "id": 5}, "expect": [{"ev": "err", "id": 5, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.enable", "id": 6, "on": 1}, "expect": [{"ev": "err", "id": 6, "code": "bad_arg"}]}
+      ]
+    },
+    {
+      "name": "energised but idle for 30 s: everything is released",
+      "steps": [
+        {"send": {"cmd": "bench.enable", "id": 1, "on": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "ping", "id": 2}, "repeat": 15, "wait_ms": 1900, "expect": [], "never": [{"ev": "released"}]},
+        {"send": {"cmd": "ping", "id": 3}, "wait_ms": 1900, "expect": [{"ev": "released", "reason": "idle"}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "en": false}, {"ev": "ack", "id": 4, "ok": true}]}
+      ]
+    },
+    {
+      "name": "host silent for 2 s: drivers are released",
+      "steps": [
+        {"send": {"cmd": "bench.enable", "id": 1, "on": true}, "wait_ms": 1900, "expect": [{"ev": "ack", "id": 1, "ok": true}], "never": [{"ev": "released"}]},
+        {"send": {"cmd": "bench.enable", "id": 2, "on": true}, "wait_ms": 2300, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "released", "reason": "heartbeat"}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "en": false}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.adv toward the phantom moves and reports done",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 1}, "wait_ms": 1000, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "done", "id": 1, "what": "adv", "moved": 1}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "en": true, "adv": {"mm": 1, "mv": false}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.adv away from the phantom counts down",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "away", "mm": 2}, "wait_ms": 1500, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "done", "id": 1, "what": "adv", "moved": -2}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "adv": {"mm": -2}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.adv at the largest step and speed",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 10, "speed": 5}, "wait_ms": 1900, "expect": [{"ev": "ack", "id": 1, "ok": true}], "never": [{"ev": "done"}]},
+        {"send": {"cmd": "ping", "id": 2}, "wait_ms": 500, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 1, "what": "adv", "moved": 10}]}
+      ]
+    },
+    {
+      "name": "bench.adv checks its arguments",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "forward", "mm": 1}, "expect": [{"ev": "err", "id": 1, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.adv", "id": 2, "mm": 1}, "expect": [{"ev": "err", "id": 2, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.adv", "id": 3, "dir": "toward"}, "expect": [{"ev": "err", "id": 3, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.adv", "id": 4, "dir": "toward", "mm": "1"}, "expect": [{"ev": "err", "id": 4, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.adv", "id": 5, "dir": "toward", "mm": 10.5}, "expect": [{"ev": "err", "id": 5, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.adv", "id": 6, "dir": "toward", "mm": 0}, "expect": [{"ev": "err", "id": 6, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.adv", "id": 7, "dir": "toward", "mm": -1}, "expect": [{"ev": "err", "id": 7, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.adv", "id": 8, "dir": "toward", "mm": 1, "speed": 5.5}, "expect": [{"ev": "err", "id": 8, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.adv", "id": 9, "dir": "toward", "mm": 1, "speed": 0}, "expect": [{"ev": "err", "id": 9, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.adv", "id": 10, "dir": "toward", "mm": 1, "speed": "slow"}, "expect": [{"ev": "err", "id": 10, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.read", "id": 11}, "expect": [{"ev": "io", "id": 11, "en": false, "adv": {"mm": 0, "mv": false}}, {"ev": "ack", "id": 11, "ok": true}]}
+      ]
+    },
+    {
+      "name": "a second motion command while one runs is refused, never queued",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 5}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.rot", "id": 2, "dir": "plus", "deg": 5}, "expect": [{"ev": "err", "id": 2, "code": "busy"}]},
+        {"send": {"cmd": "bench.adv", "id": 3, "dir": "away", "mm": 1}, "expect": [{"ev": "err", "id": 3, "code": "busy"}]},
+        {"send": {"cmd": "bench.enable", "id": 4, "on": false}, "expect": [{"ev": "err", "id": 4, "code": "busy"}]},
+        {"send": {"cmd": "stop", "id": 5}, "expect": [{"ev": "ack", "id": 5, "ok": true}]}
+      ]
+    },
+    {
+      "name": "stop is immediate and releases the drivers",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 10}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "stop", "id": 2}, "wait_ms": 500, "expect": [{"ev": "stopped", "id": 1, "reason": "stop", "what": "adv", "moved": "*"}, {"ev": "ack", "id": 2, "ok": true}], "never": [{"ev": "done"}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "en": false, "adv": {"mv": false}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "stop works without an id and when nothing is moving",
+      "steps": [
+        {"send": {"cmd": "stop"}, "expect": [{"ev": "ack", "id": null, "ok": true}], "never": [{"ev": "stopped"}]},
+        {"send": {"cmd": "stop", "id": "oops"}, "expect": [{"ev": "ack", "id": null, "ok": true}]}
+      ]
+    },
+    {
+      "name": "host silent for 2 s during a move: the move stops",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 10, "speed": 1}, "wait_ms": 2300, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "stopped", "id": 1, "reason": "heartbeat", "what": "adv", "moved": "*"}, {"ev": "released", "reason": "heartbeat"}], "never": [{"ev": "done"}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "en": false, "adv": {"mv": false}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "advance refuses to go further toward home while the home input reads pressed",
+      "init": {"adv_home_raw": true},
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "away", "mm": 1}, "expect": [{"ev": "err", "id": 1, "code": "home_pressed"}]},
+        {"send": {"cmd": "bench.adv", "id": 2, "dir": "toward", "mm": 1}, "wait_ms": 1000, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 2, "what": "adv", "moved": 1}]}
+      ]
+    },
+    {
+      "name": "advance stops when the home input becomes pressed during a move away",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "away", "mm": 5}, "wait_ms": 300, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"set": {"adv_home_raw": true}, "wait_ms": 50, "expect": [{"ev": "stopped", "id": 1, "reason": "home", "what": "adv", "moved": "*"}], "never": [{"ev": "done"}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "adv": {"mv": false}, "advHome": {"raw": 1, "on": true, "n": 1}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "advance toward the phantom also stops if the home input becomes pressed (direction may be unverified)",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 5}, "wait_ms": 300, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"set": {"adv_home_raw": true}, "wait_ms": 50, "expect": [{"ev": "stopped", "id": 1, "reason": "home", "what": "adv"}], "never": [{"ev": "done"}]}
+      ]
+    },
+    {
+      "name": "invert.advHome flips what pressed means",
+      "steps": [
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "advHome": {"raw": 0, "on": false}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "cfg.set", "id": 2, "key": "invert.advHome", "value": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "advHome": {"raw": 0, "on": true}}, {"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.adv", "id": 4, "dir": "away", "mm": 1}, "expect": [{"ev": "err", "id": 4, "code": "home_pressed"}]}
+      ]
+    },
+    {
+      "name": "home inputs count presses",
+      "steps": [
+        {"set": {"adv_home_raw": true}, "wait_ms": 50},
+        {"set": {"adv_home_raw": false}, "wait_ms": 50},
+        {"set": {"adv_home_raw": true}, "wait_ms": 50},
+        {"set": {"rot_home_raw": true}, "wait_ms": 50},
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "advHome": {"raw": 1, "on": true, "n": 2}, "rotHome": {"raw": 1, "on": true, "n": 1}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "cfg.set", "id": 2, "key": "invert.rotHome", "value": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "rotHome": {"raw": 1, "on": false, "n": 1}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "invert.advDir does not change what the page sees",
+      "steps": [
+        {"send": {"cmd": "cfg.set", "id": 1, "key": "invert.advDir", "value": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.adv", "id": 2, "dir": "toward", "mm": 1}, "wait_ms": 1000, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 2, "what": "adv", "moved": 1}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "adv": {"mm": 1}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.rot theta plus and minus",
+      "steps": [
+        {"send": {"cmd": "bench.rot", "id": 1, "dir": "plus", "deg": 18}, "wait_ms": 1700, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "done", "id": 1, "what": "rot", "moved": 18}]},
+        {"send": {"cmd": "bench.rot", "id": 2, "dir": "minus", "deg": 9}, "wait_ms": 1000, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 2, "what": "rot", "moved": -9}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "rot": {"deg": 9, "mv": false}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.rot checks its arguments",
+      "steps": [
+        {"send": {"cmd": "bench.rot", "id": 1, "dir": "cw", "deg": 5}, "expect": [{"ev": "err", "id": 1, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.rot", "id": 2, "dir": "plus"}, "expect": [{"ev": "err", "id": 2, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.rot", "id": 3, "dir": "plus", "deg": 46}, "expect": [{"ev": "err", "id": 3, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.rot", "id": 4, "dir": "plus", "deg": 0}, "expect": [{"ev": "err", "id": 4, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.rot", "id": 5, "dir": "plus", "deg": 5, "speed": 31}, "expect": [{"ev": "err", "id": 5, "code": "out_of_range"}]}
+      ]
+    },
+    {
+      "name": "rotation cannot wind past 370 deg; bench.zero resets the count",
+      "steps": [
+        {"send": {"cmd": "bench.rot", "id": 1, "dir": "plus", "deg": 45, "speed": 30}, "repeat": 8, "wait_ms": 1800, "expect": [], "never": [{"ev": "err"}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "rot": {"deg": 360}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.rot", "id": 3, "dir": "plus", "deg": 45}, "expect": [{"ev": "err", "id": 3, "code": "wind_limit"}]},
+        {"send": {"cmd": "bench.rot", "id": 4, "dir": "minus", "deg": 45, "speed": 30}, "wait_ms": 1800, "expect": [{"ev": "ack", "id": 4, "ok": true}, {"ev": "done", "id": 4, "what": "rot", "moved": -45}]},
+        {"send": {"cmd": "bench.zero", "id": 5}, "expect": [{"ev": "ack", "id": 5, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 6}, "expect": [{"ev": "io", "id": 6, "rot": {"deg": 0}}, {"ev": "ack", "id": 6, "ok": true}]},
+        {"send": {"cmd": "bench.rot", "id": 7, "dir": "plus", "deg": 45, "speed": 30}, "wait_ms": 1800, "expect": [{"ev": "ack", "id": 7, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.zero clears the position, depth and press counters",
+      "steps": [
+        {"send": {"cmd": "bench.adv", "id": 1, "dir": "toward", "mm": 1}, "wait_ms": 1000, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "done", "id": 1, "what": "adv"}]},
+        {"set": {"adv_home_raw": true}, "wait_ms": 50},
+        {"set": {"adv_home_raw": false, "as5600_raw": 1100}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "adv": {"mm": 1}, "advHome": {"n": 1}, "depth": {"deg": 8.789}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.zero", "id": 3}, "expect": [{"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "adv": {"mm": 0}, "advHome": {"n": 0}, "depth": {"deg": 0}}, {"ev": "ack", "id": 4, "ok": true}]}
+      ]
+    },
+    {
+      "name": "the servo gets no pulses until bench.servo.attach",
+      "steps": [
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "servo": {"on": false}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.servo", "id": 2, "dir": "out", "deg": 1}, "expect": [{"ev": "err", "id": 2, "code": "not_attached"}]},
+        {"send": {"cmd": "bench.servo.mark", "id": 3, "limit": "out"}, "expect": [{"ev": "err", "id": 3, "code": "not_attached"}]},
+        {"send": {"cmd": "bench.servo.attach", "id": 4}, "expect": [{"ev": "ack", "id": 4, "ok": true, "us": 1500}]},
+        {"send": {"cmd": "bench.read", "id": 5}, "expect": [{"ev": "io", "id": 5, "servo": {"on": true, "us": 1500, "mv": false}}, {"ev": "ack", "id": 5, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.servo moves in small slewed steps",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true, "us": 1500}]},
+        {"send": {"cmd": "bench.servo", "id": 2, "dir": "out", "deg": 5}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 2, "what": "servo", "us": 1550}]},
+        {"send": {"cmd": "bench.servo", "id": 3, "dir": "in", "deg": 2}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 3, "ok": true}, {"ev": "done", "id": 3, "what": "servo", "us": 1530}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "servo": {"on": true, "us": 1530}}, {"ev": "ack", "id": 4, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.servo checks its arguments",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.servo", "id": 2, "dir": "up", "deg": 1}, "expect": [{"ev": "err", "id": 2, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.servo", "id": 3, "dir": "out"}, "expect": [{"ev": "err", "id": 3, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.servo", "id": 4, "dir": "out", "deg": 5.5}, "expect": [{"ev": "err", "id": 4, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.servo", "id": 5, "dir": "out", "deg": 0}, "expect": [{"ev": "err", "id": 5, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.servo.mark", "id": 6, "limit": "top"}, "expect": [{"ev": "err", "id": 6, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.servo.attach", "id": 7, "us": 1600}, "expect": [{"ev": "err", "id": 7, "code": "busy"}]}
+      ]
+    },
+    {
+      "name": "bench.servo.attach can start at a chosen pulse inside the hard envelope",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1, "us": 2500}, "expect": [{"ev": "err", "id": 1, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.servo.attach", "id": 2, "us": 500}, "expect": [{"ev": "err", "id": 2, "code": "out_of_range"}]},
+        {"send": {"cmd": "bench.servo.attach", "id": 3, "us": "mid"}, "expect": [{"ev": "err", "id": 3, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.servo.attach", "id": 4, "us": 1200}, "expect": [{"ev": "ack", "id": 4, "ok": true, "us": 1200}]}
+      ]
+    },
+    {
+      "name": "bench.servo.mark stores the limits and the servo then stops at them",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true, "us": 1500}]},
+        {"send": {"cmd": "bench.servo", "id": 2, "dir": "out", "deg": 5}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 2, "what": "servo", "us": 1550}]},
+        {"send": {"cmd": "bench.servo.mark", "id": 3, "limit": "out"}, "expect": [{"ev": "cfg", "id": 3, "saved": false, "cfg": {"servo": {"minUs": 600, "maxUs": 1550, "outSet": true, "inSet": false}}}, {"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "servo": {"at": "out"}}, {"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "bench.servo", "id": 5, "dir": "out", "deg": 1}, "expect": [{"ev": "err", "id": 5, "code": "servo_limit"}]},
+        {"send": {"cmd": "bench.servo", "id": 6, "dir": "in", "deg": 5}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 6, "ok": true}, {"ev": "done", "id": 6, "what": "servo", "us": 1500}]},
+        {"send": {"cmd": "bench.servo.mark", "id": 7, "limit": "in"}, "expect": [{"ev": "cfg", "id": 7, "cfg": {"servo": {"minUs": 1500, "maxUs": 1550, "outSet": true, "inSet": true}}}, {"ev": "ack", "id": 7, "ok": true}]},
+        {"send": {"cmd": "bench.servo", "id": 8, "dir": "in", "deg": 1}, "expect": [{"ev": "err", "id": 8, "code": "servo_limit"}]},
+        {"send": {"cmd": "bench.servo", "id": 9, "dir": "out", "deg": 5}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 9, "ok": true}, {"ev": "done", "id": 9, "what": "servo", "us": 1550}]},
+        {"send": {"cmd": "bench.servo.clear", "id": 10}, "expect": [{"ev": "cfg", "id": 10, "cfg": {"servo": {"minUs": 600, "maxUs": 2400, "outSet": false, "inSet": false}}}, {"ev": "ack", "id": 10, "ok": true}]},
+        {"send": {"cmd": "bench.servo", "id": 11, "dir": "out", "deg": 5}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 11, "ok": true}, {"ev": "done", "id": 11, "what": "servo", "us": 1600}]}
+      ]
+    },
+    {
+      "name": "the two servo limits must be at least 50 us apart",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true, "us": 1500}]},
+        {"send": {"cmd": "bench.servo.mark", "id": 2, "limit": "in"}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.servo", "id": 3, "dir": "out", "deg": 2}, "wait_ms": 300, "expect": [{"ev": "ack", "id": 3, "ok": true}, {"ev": "done", "id": 3, "what": "servo", "us": 1520}]},
+        {"send": {"cmd": "bench.servo.mark", "id": 4, "limit": "out"}, "expect": [{"ev": "err", "id": 4, "code": "out_of_range"}]}
+      ]
+    },
+    {
+      "name": "invert.servo mirrors the pulse about 1500 us",
+      "steps": [
+        {"send": {"cmd": "cfg.set", "id": 1, "key": "invert.servo", "value": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.servo.attach", "id": 2}, "expect": [{"ev": "ack", "id": 2, "ok": true, "us": 1500}]},
+        {"send": {"cmd": "bench.servo", "id": 3, "dir": "out", "deg": 5}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 3, "ok": true}, {"ev": "done", "id": 3, "what": "servo", "us": 1450}]},
+        {"send": {"cmd": "bench.servo.mark", "id": 4, "limit": "out"}, "expect": [{"ev": "cfg", "id": 4, "cfg": {"servo": {"minUs": 1450, "maxUs": 2400, "outSet": true}}}, {"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "bench.servo", "id": 5, "dir": "out", "deg": 1}, "expect": [{"ev": "err", "id": 5, "code": "servo_limit"}]}
+      ]
+    },
+    {
+      "name": "the servo never leaves the hard 600 to 2400 us envelope",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1, "us": 2380}, "expect": [{"ev": "ack", "id": 1, "ok": true, "us": 2380}]},
+        {"send": {"cmd": "bench.servo", "id": 2, "dir": "out", "deg": 5}, "wait_ms": 400, "expect": [{"ev": "ack", "id": 2, "ok": true}, {"ev": "done", "id": 2, "what": "servo", "us": 2400}]},
+        {"send": {"cmd": "bench.servo", "id": 3, "dir": "out", "deg": 5}, "expect": [{"ev": "err", "id": 3, "code": "servo_limit"}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "servo": {"us": 2400, "at": "out"}}, {"ev": "ack", "id": 4, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.servo.release and stop both stop the pulses",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.servo.release", "id": 2}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "servo": {"on": false}}, {"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.servo.attach", "id": 4}, "expect": [{"ev": "ack", "id": 4, "ok": true, "us": 1500}]},
+        {"send": {"cmd": "bench.servo", "id": 5, "dir": "out", "deg": 5}, "wait_ms": 50, "expect": [{"ev": "ack", "id": 5, "ok": true}]},
+        {"send": {"cmd": "stop", "id": 6}, "wait_ms": 300, "expect": [{"ev": "stopped", "id": 5, "reason": "stop", "what": "servo", "us": "*"}, {"ev": "ack", "id": 6, "ok": true}], "never": [{"ev": "done"}]},
+        {"send": {"cmd": "bench.read", "id": 7}, "expect": [{"ev": "io", "id": 7, "servo": {"on": false, "mv": false}}, {"ev": "ack", "id": 7, "ok": true}]}
+      ]
+    },
+    {
+      "name": "changing a servo setting lets go of the servo",
+      "steps": [
+        {"send": {"cmd": "bench.servo.attach", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "cfg.set", "id": 2, "key": "servo.maxUs", "value": 2000}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "servo": {"on": false}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.tare averages 16 samples and zeroes the reading",
+      "steps": [
+        {"send": {"cmd": "bench.tare", "id": 1}, "wait_ms": 500, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "tare", "id": 1, "offset": 84000, "n": 16}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "force": {"ok": true, "raw": 84000, "val": 0}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"set": {"hx_raw": 90000}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "force": {"raw": 90000, "val": 6000}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "invert.force flips the sign of the reading, not the raw counts",
+      "steps": [
+        {"send": {"cmd": "bench.tare", "id": 1}, "wait_ms": 500, "expect": [{"ev": "ack", "id": 1, "ok": true}, {"ev": "tare", "id": 1, "offset": 84000}]},
+        {"send": {"cmd": "cfg.set", "id": 2, "key": "invert.force", "value": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"set": {"hx_raw": 90000}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "force": {"raw": 90000, "val": -6000}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "a silent HX711 is reported and never blocks",
+      "init": {"hx711_not_ready": true},
+      "steps": [
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "force": {"ok": false}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.tare", "id": 2}, "expect": [{"ev": "err", "id": 2, "code": "not_ready"}]},
+        {"send": {"cmd": "ping", "id": 3}, "expect": [{"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "the HX711 going silent raises one error event, then recovered",
+      "steps": [
+        {"set": {"hx711_not_ready": true}, "wait_ms": 700, "expect": [{"ev": "error", "part": "force", "code": "hx711_not_ready"}]},
+        {"send": {"cmd": "ping", "id": 1}, "wait_ms": 700, "expect": [{"ev": "ack", "id": 1, "ok": true}], "never": [{"ev": "error"}]},
+        {"set": {"hx711_not_ready": false}, "wait_ms": 100, "expect": [{"ev": "recovered", "part": "force"}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "force": {"ok": true}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "a railed HX711 reading is flagged",
+      "steps": [
+        {"set": {"hx_raw": 8388607}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "force": {"ok": true, "raw": 8388607, "rail": true}}, {"ev": "ack", "id": 1, "ok": true}]}
+      ]
+    },
+    {
+      "name": "depth follows the encoder and unwraps across zero",
+      "steps": [
+        {"set": {"as5600_raw": 1100}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "depth": {"ok": true, "raw": 1100, "deg": 8.789}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"set": {"as5600_raw": 900}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "depth": {"raw": 900, "deg": -8.789}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"set": {"as5600_raw": 10}, "wait_ms": 100},
+        {"set": {"as5600_raw": 4090}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "depth": {"raw": 4090, "deg": -88.418}}, {"ev": "ack", "id": 3, "ok": true}]}
+      ]
+    },
+    {
+      "name": "invert.depth flips the sign of the depth reading",
+      "steps": [
+        {"send": {"cmd": "cfg.set", "id": 1, "key": "invert.depth", "value": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"set": {"as5600_raw": 1100}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "depth": {"raw": 1100, "deg": -8.789}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "the magnet status bits are reported in words",
+      "steps": [
+        {"set": {"as5600_magnet": "weak"}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1, "depth": {"ok": true, "mag": "weak"}}, {"ev": "ack", "id": 1, "ok": true}]},
+        {"set": {"as5600_magnet": "strong"}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "depth": {"mag": "strong"}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"set": {"as5600_magnet": "none"}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "depth": {"mag": "none"}}, {"ev": "ack", "id": 3, "ok": true}]},
+        {"set": {"as5600_magnet": "ok"}, "wait_ms": 100},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "depth": {"mag": "ok"}}, {"ev": "ack", "id": 4, "ok": true}]}
+      ]
+    },
+    {
+      "name": "the AS5600 dropping off the bus raises one error event, then recovered",
+      "steps": [
+        {"set": {"as5600_missing": true}, "wait_ms": 600, "expect": [{"ev": "error", "part": "depth", "code": "as5600_missing"}]},
+        {"send": {"cmd": "bench.read", "id": 1}, "wait_ms": 700, "expect": [{"ev": "io", "id": 1, "depth": {"ok": false}}, {"ev": "ack", "id": 1, "ok": true}], "never": [{"ev": "error"}]},
+        {"set": {"as5600_missing": false}, "wait_ms": 600, "expect": [{"ev": "recovered", "part": "depth"}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "depth": {"ok": true}}, {"ev": "ack", "id": 2, "ok": true}]}
+      ]
+    },
+    {
+      "name": "a stuck I2C bus is reported as a bus error",
+      "steps": [
+        {"set": {"i2c_stuck": true}, "wait_ms": 600, "expect": [{"ev": "error", "part": "depth", "code": "i2c_bus"}]},
+        {"send": {"cmd": "ping", "id": 1}, "expect": [{"ev": "ack", "id": 1, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.pins lists exactly the 12 assigned pins",
+      "steps": [
+        {"send": {"cmd": "bench.pins", "id": 1}, "expect": [{"ev": "pins", "id": 1, "pins": [{"gpio": 4, "net": "ADV_STEP", "dir": "out", "pulse": true}, {"gpio": 5, "net": "ADV_DIR", "dir": "out", "pulse": true}, {"gpio": 6, "net": "DRV_EN", "dir": "out", "pulse": true, "level": 1}, {"gpio": 7, "net": "ROT_STEP", "dir": "out", "pulse": true}, {"gpio": 15, "net": "ROT_DIR", "dir": "out", "pulse": true}, {"gpio": 16, "net": "SERVO_PWM", "dir": "out", "pulse": false}, {"gpio": 18, "net": "ROT_HOME", "dir": "in", "pulse": false, "level": 0}, {"gpio": 8, "net": "I2C_SDA", "dir": "bidir", "pulse": false}, {"gpio": 9, "net": "I2C_SCL", "dir": "bidir", "pulse": false}, {"gpio": 12, "net": "HX_DOUT", "dir": "in", "pulse": false}, {"gpio": 13, "net": "HX_SCK", "dir": "out", "pulse": true}, {"gpio": 14, "net": "ADV_HOME", "dir": "in", "pulse": false, "level": 0}]}, {"ev": "ack", "id": 1, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.debug adds raw pin levels to io",
+      "steps": [
+        {"send": {"cmd": "bench.read", "id": 1}, "expect": [{"ev": "io", "id": 1}, {"ev": "ack", "id": 1, "ok": true}], "never": [{"ev": "io", "pins": "*"}]},
+        {"send": {"cmd": "bench.debug", "id": 2, "on": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "expect": [{"ev": "io", "id": 3, "pins": {"4": "*", "5": "*", "6": 1, "7": "*", "15": "*", "16": "*", "18": 0, "8": "*", "9": "*", "12": "*", "13": "*", "14": 0}}, {"ev": "ack", "id": 3, "ok": true}]},
+        {"set": {"adv_home_raw": true}, "wait_ms": 20},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "pins": {"14": 1}}, {"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "bench.debug", "id": 5, "on": false}, "expect": [{"ev": "ack", "id": 5, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 6}, "expect": [{"ev": "io", "id": 6}, {"ev": "ack", "id": 6, "ok": true}], "never": [{"ev": "io", "pins": "*"}]},
+        {"send": {"cmd": "bench.debug", "id": 7}, "expect": [{"ev": "err", "id": 7, "code": "bad_arg"}]}
+      ]
+    },
+    {
+      "name": "the driver enable line is low when energised; invert.enable flips it",
+      "steps": [
+        {"send": {"cmd": "bench.debug", "id": 1, "on": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 2}, "expect": [{"ev": "io", "id": 2, "en": false, "pins": {"6": 1}}, {"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.enable", "id": 3, "on": true}, "expect": [{"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "expect": [{"ev": "io", "id": 4, "en": true, "pins": {"6": 0}}, {"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "stop", "id": 5}, "expect": [{"ev": "ack", "id": 5, "ok": true}]},
+        {"send": {"cmd": "cfg.set", "id": 6, "key": "invert.enable", "value": true}, "expect": [{"ev": "ack", "id": 6, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 7}, "expect": [{"ev": "io", "id": 7, "en": false, "pins": {"6": 0}}, {"ev": "ack", "id": 7, "ok": true}]},
+        {"send": {"cmd": "bench.enable", "id": 8, "on": true}, "expect": [{"ev": "ack", "id": 8, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 9}, "expect": [{"ev": "io", "id": 9, "en": true, "pins": {"6": 1}}, {"ev": "ack", "id": 9, "ok": true}]},
+        {"send": {"cmd": "stop", "id": 10}, "expect": [{"ev": "ack", "id": 10, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 11}, "expect": [{"ev": "io", "id": 11, "en": false, "pins": {"6": 0}}, {"ev": "ack", "id": 11, "ok": true}]}
+      ]
+    },
+    {
+      "name": "bench.pulse needs debug mode and an output pin that is safe to toggle",
+      "steps": [
+        {"send": {"cmd": "bench.pulse", "id": 1, "gpio": 4, "on": true}, "expect": [{"ev": "err", "id": 1, "code": "debug_off"}]},
+        {"send": {"cmd": "bench.debug", "id": 2, "on": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.pulse", "id": 3, "gpio": 16, "on": true}, "expect": [{"ev": "err", "id": 3, "code": "bad_pin"}]},
+        {"send": {"cmd": "bench.pulse", "id": 4, "gpio": 14, "on": true}, "expect": [{"ev": "err", "id": 4, "code": "bad_pin"}]},
+        {"send": {"cmd": "bench.pulse", "id": 5, "gpio": 8, "on": true}, "expect": [{"ev": "err", "id": 5, "code": "bad_pin"}]},
+        {"send": {"cmd": "bench.pulse", "id": 6, "gpio": 0, "on": true}, "expect": [{"ev": "err", "id": 6, "code": "bad_pin"}]},
+        {"send": {"cmd": "bench.pulse", "id": 7, "gpio": 19, "on": true}, "expect": [{"ev": "err", "id": 7, "code": "bad_pin"}]},
+        {"send": {"cmd": "bench.pulse", "id": 8, "gpio": 43, "on": true}, "expect": [{"ev": "err", "id": 8, "code": "bad_pin"}]},
+        {"send": {"cmd": "bench.pulse", "id": 9, "on": true}, "expect": [{"ev": "err", "id": 9, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.pulse", "id": 10, "gpio": 4}, "expect": [{"ev": "err", "id": 10, "code": "bad_arg"}]},
+        {"send": {"cmd": "bench.pulse", "id": 11, "gpio": 4.5, "on": true}, "expect": [{"ev": "err", "id": 11, "code": "bad_arg"}]}
+      ]
+    },
+    {
+      "name": "bench.pulse toggles one pin at 1 Hz until turned off",
+      "steps": [
+        {"send": {"cmd": "bench.debug", "id": 1, "on": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.pulse", "id": 2, "gpio": 5, "on": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 3}, "wait_ms": 600, "expect": [{"ev": "io", "id": 3, "pulse": 5, "pins": {"5": 0}}, {"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 4}, "wait_ms": 500, "expect": [{"ev": "io", "id": 4, "pulse": 5, "pins": {"5": 1}}, {"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 5}, "expect": [{"ev": "io", "id": 5, "pulse": 5, "pins": {"5": 0}}, {"ev": "ack", "id": 5, "ok": true}]},
+        {"send": {"cmd": "bench.pulse", "id": 6, "gpio": 4, "on": true}, "expect": [{"ev": "err", "id": 6, "code": "busy"}]},
+        {"send": {"cmd": "bench.adv", "id": 7, "dir": "toward", "mm": 1}, "expect": [{"ev": "err", "id": 7, "code": "busy"}]},
+        {"send": {"cmd": "bench.enable", "id": 8, "on": true}, "expect": [{"ev": "err", "id": 8, "code": "busy"}]},
+        {"send": {"cmd": "bench.pulse", "id": 9, "on": false}, "expect": [{"ev": "done", "id": 2, "reason": "off", "what": "pulse", "gpio": 5}, {"ev": "ack", "id": 9, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 10}, "expect": [{"ev": "io", "id": 10, "pins": {"5": 0}}, {"ev": "ack", "id": 10, "ok": true}], "never": [{"ev": "io", "pulse": "*"}]}
+      ]
+    },
+    {
+      "name": "bench.pulse is refused while the motors are energised; stop cancels a pulse",
+      "steps": [
+        {"send": {"cmd": "bench.debug", "id": 1, "on": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.enable", "id": 2, "on": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "bench.pulse", "id": 3, "gpio": 4, "on": true}, "expect": [{"ev": "err", "id": 3, "code": "busy"}]},
+        {"send": {"cmd": "bench.enable", "id": 4, "on": false}, "expect": [{"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "bench.pulse", "id": 5, "gpio": 4, "on": true}, "expect": [{"ev": "ack", "id": 5, "ok": true}]},
+        {"send": {"cmd": "stop", "id": 6}, "expect": [{"ev": "stopped", "id": 5, "reason": "stop", "what": "pulse", "gpio": 4}, {"ev": "ack", "id": 6, "ok": true}]}
+      ]
+    },
+    {
+      "name": "pulsing the enable line ends with the drivers off",
+      "steps": [
+        {"send": {"cmd": "bench.debug", "id": 1, "on": true}, "expect": [{"ev": "ack", "id": 1, "ok": true}]},
+        {"send": {"cmd": "bench.pulse", "id": 2, "gpio": 6, "on": true}, "expect": [{"ev": "ack", "id": 2, "ok": true}]},
+        {"send": {"cmd": "ping", "id": 3}, "wait_ms": 1100, "expect": [{"ev": "ack", "id": 3, "ok": true}]},
+        {"send": {"cmd": "bench.pulse", "id": 4, "on": false}, "expect": [{"ev": "done", "what": "pulse", "gpio": 6}, {"ev": "ack", "id": 4, "ok": true}]},
+        {"send": {"cmd": "bench.read", "id": 5}, "expect": [{"ev": "io", "id": 5, "en": false, "pins": {"6": 1}}, {"ev": "ack", "id": 5, "ok": true}]}
+      ]
+    }
+  ]
+}

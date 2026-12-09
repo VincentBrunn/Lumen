@@ -1,0 +1,28 @@
+{
+  "name": "lumen-software",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "ui/core",
+    "ui/app",
+    "ui/tester",
+    "ui/qa"
+  ],
+  "scripts": {
+    "test": "npm run test -w @pm/core",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "qa": "node ui/qa/shoot.mjs",
+    "app": "PORT=5200 npm run dev -w @pm/app",
+    "tester": "PORT=5300 npm run dev -w @pm/tester",
+    "build": "npm run build -w @pm/app"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "description": "Lumen: browser app, shared core (simulator, planners, metrics), bench tester and study harness",
+  "license": "MIT"
+}

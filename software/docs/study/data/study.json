@@ -1,0 +1,313 @@
+{
+  "title": "Palpation Mapper: simulated validation study (task 02b, node B2)",
+  "simulation_only": "Every number in this directory comes from the simulated phantom in ui/core (est. parameters), not from hardware. It does not replace the n >= 10 hardware validation.",
+  "command": "npm run study -w @pm/core",
+  "design": {
+    "seeds": 30,
+    "baselineSeeds": 200,
+    "quick": false,
+    "started_at_constant": "2026-11-24T00:00:00.000Z",
+    "share_flag_threshold": 0.45
+  },
+  "baseline": {
+    "contents": "HSNHN",
+    "spreadMult": 1,
+    "noiseMult": 1,
+    "drift": true,
+    "stiffer": 1.5,
+    "softer": 0.7,
+    "margin": 1,
+    "coarse": "default",
+    "hardRel": 3,
+    "softRel": 0.5,
+    "diameter": 20,
+    "shiftX": 0,
+    "shiftTheta": 0,
+    "regions": {
+      "full": {
+        "x0": 0,
+        "x1": 150,
+        "th0": 0,
+        "th1": 360
+      },
+      "section": {
+        "x0": 20,
+        "x1": 120,
+        "th0": 0,
+        "th1": 360
+      },
+      "demo": {
+        "x0": 25,
+        "x1": 85,
+        "th0": 210,
+        "th1": 300
+      }
+    },
+    "coarse_grids": {
+      "default": {
+        "dx": 10,
+        "dth": 15
+      },
+      "coarser": {
+        "dx": 20,
+        "dth": 30
+      },
+      "finer": {
+        "dx": 5,
+        "dth": 10
+      }
+    },
+    "fine_grid": {
+      "dx": 5,
+      "dth": 5
+    },
+    "documented_estimates": {
+      "spread": 0.04,
+      "noise": 0.02,
+      "driftPer100": -0.01,
+      "forceNoise": 0.01
+    },
+    "default_seed": 571,
+    "limits": {
+      "maxDepth": 4,
+      "maxForce": 4
+    }
+  },
+  "experiments": [
+    {
+      "experiment": "reproduce",
+      "tasks": 3,
+      "conditions": 3,
+      "seeds_per_condition": {
+        "min": 1,
+        "max": 1
+      }
+    },
+    {
+      "experiment": "baseline",
+      "tasks": 600,
+      "conditions": 3,
+      "seeds_per_condition": {
+        "min": 200,
+        "max": 200
+      }
+    },
+    {
+      "experiment": "contents_all",
+      "tasks": 3968,
+      "conditions": 2112,
+      "seeds_per_condition": {
+        "min": 1,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "contents_named",
+      "tasks": 630,
+      "conditions": 21,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "noise",
+      "tasks": 2880,
+      "conditions": 96,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "thresholds",
+      "tasks": 3240,
+      "conditions": 108,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "planner",
+      "tasks": 1620,
+      "conditions": 54,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "strength",
+      "tasks": 1080,
+      "conditions": 36,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "size",
+      "tasks": 1080,
+      "conditions": 36,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "demo",
+      "tasks": 270,
+      "conditions": 9,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    },
+    {
+      "experiment": "alignment",
+      "tasks": 4320,
+      "conditions": 144,
+      "seeds_per_condition": {
+        "min": 30,
+        "max": 30
+      }
+    }
+  ],
+  "counts": {
+    "tasks": 19691,
+    "simulation_units": 14411,
+    "runs_rows": 39382,
+    "pockets_rows": 173306
+  },
+  "files": {
+    "tasks.csv": {
+      "rows": 19691,
+      "sha256": "1af062202a7ae2a95592fff67b9925bf171eed5ce7c6368c6a8b9cc01cf95276"
+    },
+    "runs.csv": {
+      "rows": 39382,
+      "sha256": "dcb3d3c7289e4571ce0d9fddbb12d26971b2bde6635647e344b63213c41f5b86"
+    },
+    "pairs.csv": {
+      "rows": 19691,
+      "sha256": "34eaf101761f3cbc8e942a7896410003a3b7a8b778f822c0fecc3e7cf4ecb47e"
+    },
+    "pockets.csv": {
+      "rows": 173306,
+      "sha256": "7f7fa27c83e8fcde092f1031a64ac964a187383949f23acffe90ca10963d77d9"
+    }
+  },
+  "reproduce": [
+    {
+      "region": "full",
+      "task_id": "t00001",
+      "core": {
+        "presses_adaptive": 572,
+        "presses_raster": 2232,
+        "minutes_adaptive": 17.9333,
+        "minutes_raster": 66.6167,
+        "ratio": 3.9021,
+        "same_inclusions": true,
+        "findings_adaptive": 3,
+        "findings_raster": 3
+      },
+      "study": {
+        "presses_adaptive": 572,
+        "presses_raster": 2232,
+        "minutes_adaptive": 17.9333,
+        "minutes_raster": 66.6167,
+        "ratio": 3.9021,
+        "same_inclusions": true,
+        "findings_adaptive": 3,
+        "findings_raster": 3
+      },
+      "study_matches_core": true,
+      "decisions_md": {
+        "adaptive": 572,
+        "raster": 2232,
+        "adaptiveMin": 18,
+        "rasterMin": 67
+      },
+      "matches_decisions_md": true
+    },
+    {
+      "region": "section",
+      "task_id": "t00002",
+      "core": {
+        "presses_adaptive": 452,
+        "presses_raster": 1512,
+        "minutes_adaptive": 14,
+        "minutes_raster": 44.95,
+        "ratio": 3.3451,
+        "same_inclusions": true,
+        "findings_adaptive": 3,
+        "findings_raster": 3
+      },
+      "study": {
+        "presses_adaptive": 452,
+        "presses_raster": 1512,
+        "minutes_adaptive": 14,
+        "minutes_raster": 44.95,
+        "ratio": 3.3451,
+        "same_inclusions": true,
+        "findings_adaptive": 3,
+        "findings_raster": 3
+      },
+      "study_matches_core": true,
+      "decisions_md": {
+        "adaptive": 452,
+        "raster": 1512,
+        "adaptiveMin": 14,
+        "rasterMin": 45
+      },
+      "matches_decisions_md": true
+    },
+    {
+      "region": "demo",
+      "task_id": "t00003",
+      "core": {
+        "presses_adaptive": 117,
+        "presses_raster": 247,
+        "minutes_adaptive": 3.55,
+        "minutes_raster": 7.2167,
+        "ratio": 2.1111,
+        "same_inclusions": true,
+        "findings_adaptive": 2,
+        "findings_raster": 2
+      },
+      "study": {
+        "presses_adaptive": 117,
+        "presses_raster": 247,
+        "minutes_adaptive": 3.55,
+        "minutes_raster": 7.2167,
+        "ratio": 2.1111,
+        "same_inclusions": true,
+        "findings_adaptive": 2,
+        "findings_raster": 2
+      },
+      "study_matches_core": true,
+      "decisions_md": {
+        "adaptive": 117,
+        "raster": null,
+        "adaptiveMin": 3.5,
+        "rasterMin": null
+      },
+      "matches_decisions_md": true
+    }
+  ],
+  "environment": {
+    "node": "v25.2.1",
+    "d3_dsv": "3.0.2",
+    "piscina": "5.3.2"
+  },
+  "notes": [
+    "Raster and adaptive in one task share the phantom seed, so they scan the same wall (spread field and plug values): a comparison paired on the wall. Press noise comes from the same seeded stream in press order, so it is not matched position by position (only the first press coincides).",
+    "Seeds are 1..n for every condition (common random numbers across conditions); contents_all uses one wall per combination (seed 10000 + index) for the full tube and the 100 mm section.",
+    "sim_id identifies the simulation behind a row. Tasks that need the same simulation share it (for example, raster rows in the planner experiment repeat across margin and coarse grid); count distinct sim_id values, not rows, when pooling across experiments.",
+    "Inclusion strength, pocket diameter and (alignment experiment) a rigid shift of all pocket centres are set by overriding CONTENT_REL and POCKETS[i] in memory for one run and restoring them (study/overrides.ts); no source file is edited.",
+    "Outside the alignment experiment every pocket centre is at its planned position: on the fine lattice and, for the three planned lumps, within 3.4 mm of a default coarse press.",
+    "The refine margin uses study/margin.ts, a copy of core's planner and simulateRun with the margin as a parameter; margin 1 reproduces core press for press (test/study-harness.test.ts).",
+    "Force sensor noise stays at the documented 0.01 N in every condition; only wall spread and press noise are scaled."
+  ]
+}

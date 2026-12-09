@@ -1,0 +1,125 @@
+/* App globals Chakra tokens don't cover: variable-font width axis, segmented controls, uPlot, motion. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  -webkit-font-smoothing: antialiased;
+  font-stretch: 100%;
+}
+
+/* Display numbers: wide and light. Proportional lining figures (Mona Sans' tabular zero is dotted). */
+.disp {
+  font-stretch: 125%;
+  font-weight: 300;
+  font-variant-numeric: lining-nums proportional-nums;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--chakra-colors-strong);
+}
+.wide {
+  font-stretch: 125%;
+}
+/* NumberFlow: no fade mask padding, so counted numbers sit on the same baseline as static ones. */
+number-flow-react {
+  --number-flow-mask-height: 0px;
+  --number-flow-mask-width: 0px;
+}
+
+/* Bracket corners mark the picture-in-picture area kept clear for machine video (Presenter mode). */
+.brackets {
+  position: absolute;
+  pointer-events: none;
+  --b: var(--chakra-colors-edge);
+  background:
+    linear-gradient(var(--b), var(--b)) top left / 28px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) top left / 2px 28px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 28px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 2px 28px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 28px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 2px 28px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 28px 2px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 2px 28px no-repeat;
+}
+
+.uplot,
+.uplot * {
+  font-family: "Mona Sans Variable", system-ui, sans-serif;
+}
+.u-legend {
+  display: none;
+}
+
+.pocket-label {
+  font: 600 18px "Mona Sans Variable", system-ui, sans-serif;
+  color: var(--chakra-colors-ink);
+  background: var(--chakra-colors-surface);
+  border: 1px solid var(--chakra-colors-edge);
+  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+
+td,
+th {
+  font-variant-numeric: lining-nums proportional-nums !important;
+}
+
+/* Segmented controls: the chosen segment is a solid ink block (Lumen on dark, ink on light).
+   Unlayered CSS so it wins over Chakra's recipe layer. */
+[data-scope="segment-group"][data-part="root"] {
+  background: var(--chakra-colors-raised);
+  box-shadow: inset 0 0 0 1px var(--chakra-colors-edge);
+}
+[data-scope="segment-group"][data-part="indicator"] {
+  background: var(--chakra-colors-ink);
+  box-shadow: none;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+[data-scope="segment-group"][data-part="item"] {
+  color: var(--chakra-colors-ink);
+  transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+[data-scope="segment-group"][data-part="item"]:not([data-state="checked"]):not([data-disabled]):hover {
+  background: var(--chakra-colors-raised-hi);
+}
+[data-scope="segment-group"][data-part="item"][data-state="checked"] {
+  color: var(--chakra-colors-on-ink);
+  font-weight: 650;
+}
+
+/* Pressed state on every button: a 1–2% scale-down reads as a physical press. */
+button:not(:disabled):active,
+[role="button"]:active {
+  transform: scale(0.98);
+}
+button {
+  transition-property: background-color, border-color, color, box-shadow, transform !important;
+  transition-duration: 120ms !important;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+/* Theme change cross-fade (View Transitions API). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+  }
+}

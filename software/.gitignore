@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.vite/
+.DS_Store
+test-results/
+playwright-report/
+*.log
+
+# Blender renders and CAD exports
+blender/out/
+*.blend1
+
+# Blender: regenerable intermediate (build_scene.py), vitest cache
+blender/scenes/base.blend
+blender/data/node_modules/
+
+# overnight hardware track
+firmware/.venv/
+firmware/.platformio/
+firmware/.pio/

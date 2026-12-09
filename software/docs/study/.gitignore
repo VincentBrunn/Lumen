@@ -1,0 +1,2 @@
+# Smoke-run output of `npm run study -w @pm/core -- --quick`: not study data, never committed.
+data-quick/

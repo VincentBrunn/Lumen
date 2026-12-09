@@ -1,0 +1,79 @@
+/* Tester globals that Chakra tokens do not cover: the font's width axis, numbers, segmented controls, motion. */
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+body {
+  -webkit-font-smoothing: antialiased;
+  font-stretch: 100%;
+}
+
+/* Live readout numbers: wide, light, proportional lining figures (Mona Sans' tabular zero is dotted). */
+.num {
+  font-stretch: 125%;
+  font-weight: 350;
+  font-variant-numeric: lining-nums proportional-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  color: var(--chakra-colors-strong);
+}
+.wide {
+  font-stretch: 125%;
+}
+
+/* Segmented controls: the chosen segment is a solid ink block. Unlayered CSS so it wins over the recipe layer. */
+[data-scope="segment-group"][data-part="root"] {
+  background: var(--chakra-colors-raised);
+  box-shadow: inset 0 0 0 1px var(--chakra-colors-edge);
+}
+[data-scope="segment-group"][data-part="indicator"] {
+  background: var(--chakra-colors-ink);
+  box-shadow: none;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+[data-scope="segment-group"][data-part="item"] {
+  color: var(--chakra-colors-ink);
+}
+[data-scope="segment-group"][data-part="item"]:not([data-state="checked"]):not([data-disabled]):hover {
+  background: var(--chakra-colors-raised-hi);
+}
+[data-scope="segment-group"][data-part="item"][data-state="checked"] {
+  color: var(--chakra-colors-on-ink);
+  font-weight: 650;
+}
+
+/* Pressed state on every button: a small scale-down reads as a physical press. */
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+button {
+  transition-property: background-color, border-color, color, box-shadow, transform !important;
+  transition-duration: 120ms !important;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+/* The bring-up ladder: a line joins the steps so the list reads as an order, not a menu. */
+.ladder li {
+  position: relative;
+}
+.ladder li + li::before {
+  content: "";
+  position: absolute;
+  left: 27px;
+  top: -11px;
+  height: 17px;
+  width: 2px;
+  background: var(--chakra-colors-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

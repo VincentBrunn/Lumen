@@ -1,0 +1,10 @@
+import { chromium } from "playwright";
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+p.on("console", (m) => console.log("console", m.type(), m.text().slice(0, 300)));
+p.on("pageerror", (e) => console.log("pageerror", String(e).slice(0, 500)));
+await p.goto("http://localhost:5105/#/connect");
+await p.waitForTimeout(15000);
+console.log("pm?", await p.evaluate(() => !!window.__pm));
+await p.screenshot({ path: process.argv[2] });
+await b.close();
