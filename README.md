@@ -74,7 +74,12 @@ One press: move to (x, θ) → tare → advance the tip to contact → press to 
 
 ## Try it
 
-**In the browser, no hardware.** Open the [live app](https://vincentbrunn.github.io/Lumen/app/), go to *Scan setup* and start a scan. It runs on a simulator with the same data interface as the machine.
+**In the browser, no hardware.** Open the [live app](https://vincentbrunn.github.io/Lumen/app/). It runs on a simulator with the same data interface as the machine:
+
+1. *Device* tab: leave the data source on **Simulator**, press **Connect**, then **Home all**.
+2. *Scan setup* tab: press **Start adaptive scan** and confirm.
+3. *Live scan* shows the probe, the stiffness map filling in and each force-depth curve. Use the 20× or 50× speed buttons; the demo sector takes about 3.5 minutes at 1×.
+4. *Results* lists the findings when the scan ends.
 
 **From source.**
 

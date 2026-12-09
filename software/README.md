@@ -10,7 +10,7 @@ npm test           # core tests (vitest)
 npm run typecheck
 ```
 
-The hosted build is at <https://vincentbrunn.github.io/Lumen/app/>. It opens on a **simulator** with the same data interface as the machine, so every screen works without hardware.
+The hosted build is at <https://vincentbrunn.github.io/Lumen/app/>. It opens on a **simulator** with the same data interface as the machine, so every screen works without hardware: on the *Device* tab press **Connect** and **Home all**, then start a scan from *Scan setup*.
 
 ## Layout
 
