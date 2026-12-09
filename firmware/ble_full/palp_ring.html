@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PalpMapper ring test (BLE)</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e3de; --ok:#1f7a4d; --bad:#b3261e; --acc:#2f5bd3; --warn:#9a6700; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1180px; margin:24px auto; padding:0 20px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  h2 { font-size:13px; color:var(--mute); text-transform:uppercase; letter-spacing:.05em; margin:0 0 10px; }
+  .sub { color:var(--mute); margin:0 0 16px; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); font-weight:600; }
+  button.stop { background:var(--bad); color:#fff; border-color:var(--bad); font-weight:700; padding:8px 26px; }
+  button:disabled { opacity:.4; cursor:default; }
+  input[type=number] { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; width:110px; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; }
+  .cols { display:grid; grid-template-columns:360px 1fr; gap:14px; margin-top:16px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:grid; grid-template-columns:1fr 110px; gap:4px 10px; align-items:center; margin:8px 0; }
+  .row label { font-weight:500; }
+  .row .hint { grid-column:1 / -1; color:var(--mute); font-size:13px; margin-top:-2px; }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .k { color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .v { font-size:24px; font-variant-numeric:tabular-nums; font-weight:600; margin-top:2px; }
+  .s { color:var(--mute); font-size:13px; font-variant-numeric:tabular-nums; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  canvas { width:100%; height:240px; display:block; }
+  pre { margin:0; height:150px; overflow:auto; font:12px/1.5 ui-monospace, Menlo, monospace; color:var(--mute); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:14px; }
+  th, td { text-align:right; padding:4px 8px; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  .tbl { max-height:260px; overflow:auto; }
+  #progress { font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PalpMapper ring test</h1>
+  <p class="sub">Chrome. Needs <code>ble_full.ino</code> (12/7). Speeds, one press, and one ring: at each point rotate, tare, push, retract. Esc or STOP halts everything. The tip never goes back past where it was at power-up.</p>
+
+  <div class="bar">
+    <button id="connect" class="primary">Connect</button>
+    <button id="disconnect" disabled>Disconnect</button>
+    <span id="status">Not connected</span>
+    <span style="flex:1"></span>
+    <button class="stop" id="stop">STOP</button>
+  </div>
+
+  <div class="cols">
+    <div>
+      <div class="card">
+        <h2>Speed</h2>
+        <div class="row"><label for="rotSpeed">Rotation, °/s</label><input id="rotSpeed" type="number" min="3" max="45" step="1" value="30">
+          <input type="range" min="3" max="45" step="1" data-for="rotSpeed" style="grid-column:1/-1"></div>
+        <div class="row"><label for="advSpeed">Advance, mm/s</label><input id="advSpeed" type="number" min="0.5" max="6" step="0.5" value="6">
+          <input type="range" min="0.5" max="6" step="0.5" data-for="advSpeed" style="grid-column:1/-1"></div>
+        <div class="row"><label for="servoUs">Servo push, µs</label><input id="servoUs" type="number" min="20" max="400" step="10" value="100">
+          <input type="range" min="20" max="400" step="10" data-for="servoUs" style="grid-column:1/-1">
+          <div class="hint">Offset from neutral; higher pushes and retracts faster.</div></div>
+        <div class="bar"><button id="sendSpeeds" disabled>Send speeds</button><span class="s" id="boardSpeeds">board: –</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Press</h2>
+        <div class="row"><label for="force">Stop force, counts</label><input id="force" type="number" min="1000" step="1000" value="30000"></div>
+        <div class="row"><label for="depth">Past contact, mm</label><input id="depth" type="number" min="0.5" max="6" step="0.5" value="4"></div>
+        <div class="row"><label for="contact">Contact at, counts</label><input id="contact" type="number" min="50" step="100" value="1500">
+          <div class="hint">Load from tare that counts as touching the wall. Stops at whichever limit comes first.</div></div>
+        <div class="bar">
+          <button id="tare" disabled>Tare</button>
+          <button id="pressOne" disabled>Tare + one press here</button>
+          <button id="retract" disabled>Retract tip</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Max extension</h2>
+        <p class="s" style="margin:0 0 8px">The servo never drives the tip further out than this, so the rack can't leave the pinion. Saved on the board. To set it: retract, then burst forward until the rack is a few mm short of falling out, and press <b>Save max = tip now</b>. The current max stops the bursts too: to go further, type a bigger number and save it first.</p>
+        <div class="row" style="grid-template-columns:1fr auto"><label>Tip now</label><span class="v" style="font-size:18px" id="tipNow">–</span></div>
+        <div class="row" style="grid-template-columns:1fr auto"><label>Max on the board</label><span class="v" style="font-size:18px" id="maxNow">–</span></div>
+        <div class="bar">
+          <button id="burstBack" disabled>Burst back</button>
+          <button id="burstFwd" disabled>Burst forward</button>
+          <button id="extendMax" disabled>Extend to max</button>
+        </div>
+        <div class="row" style="margin-top:12px"><label for="maxIn">New max, counts</label><input id="maxIn" type="number" min="60" max="1300" step="10" value="870"></div>
+        <div class="bar">
+          <button id="saveMax" disabled>Save max</button>
+          <button id="saveMaxHere" class="primary" disabled>Save max = tip now</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Ring</h2>
+        <div class="row"><label for="ringX">First ring at x, mm</label><input id="ringX" type="number" min="0" max="150" step="5" value="20"></div>
+        <div class="row"><label for="rings">Rings</label><input id="rings" type="number" min="1" max="5" step="1" value="2">
+          <div class="hint">1 = one full turn. 2 = one turn, advance once, the next turn.</div></div>
+        <div class="row"><label for="ringStep">Advance between, mm</label><input id="ringStep" type="number" min="2" max="30" step="1" value="10"></div>
+        <div class="row"><label for="dth">Angle step, °</label><input id="dth" type="number" min="10" max="90" step="5" value="30"></div>
+        <div class="bar">
+          <button id="home" disabled>Drivers on + home</button>
+          <button id="run" class="primary" disabled>Run ring</button>
+        </div>
+        <p class="s" id="plan" style="margin:8px 0 0"></p>
+      </div>
+    </div>
+
+    <div>
+      <div class="grid">
+        <div class="card"><div class="k">Advance</div><div class="v" id="adv">–</div><div class="s" id="advH">–</div></div>
+        <div class="card"><div class="k">Rotation</div><div class="v" id="rot">–</div><div class="s" id="rotH">–</div></div>
+        <div class="card"><div class="k">Tip above start</div><div class="v" id="tip">–</div><div class="s" id="tipH">–</div></div>
+        <div class="card"><div class="k">Load</div><div class="v" id="load">–</div><div class="s">counts from tare</div></div>
+      </div>
+      <div class="card">
+        <div class="bar" style="justify-content:space-between"><h2 style="margin:0">Last press: load vs tip travel</h2><span id="progress"></span></div>
+        <canvas id="curve" width="1500" height="480"></canvas>
+      </div>
+      <div class="card">
+        <h2>Points</h2>
+        <div class="tbl"><table>
+          <thead><tr><th>#</th><th>x mm</th><th>θ °</th><th>peak counts</th><th>past contact mm</th><th>slope counts/mm</th><th>relative</th><th>stopped by</th></tr></thead>
+          <tbody id="pts"></tbody>
+        </table></div>
+      </div>
+      <div class="card"><h2>Log</h2><pre id="log"></pre></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const RX  = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const TX  = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const MM_PER_COUNT = Math.PI * 15 / 4096;   // 15T module-1 pinion on the AS5600
+const WHY = { f: "force", d: "depth", m: "max extension", t: "time-out", s: "stopped" };
+const $ = id => document.getElementById(id);
+const val = id => parseFloat($(id).value);
+
+let device = null, rxChar = null, buf = "", writing = Promise.resolve(), queue = Promise.resolve();
+let waiters = new Set(), epoch = 0, running = false;
+let st = null, adv = 0, rot = 0, idle = true, samples = [], points = [];
+
+function log(line) {
+  const el = $("log");
+  el.textContent += line + "\n";
+  const lines = el.textContent.split("\n");
+  if (lines.length > 300) el.textContent = lines.slice(-300).join("\n");
+  el.scrollTop = el.scrollHeight;
+}
+
+// ---------- link ----------
+function onLine(line) {
+  if (line.startsWith("S,")) {
+    const f = line.split(",");
+    if (f.length < 10) return;
+    st = { rot: +f[3] / 10, adv: +f[4] / 100, flags: f[5], enc: +f[6], mag: f[7], load: f[8] === "x" ? null : +f[8], servo: +f[9],
+           tip: f[10] === undefined || f[10] === "x" ? null : +f[10], dir: +(f[11] ?? 0),
+           advSpeed: f[12] !== undefined ? +f[12] / 10 : null, rotSpeed: f[13] !== undefined ? +f[13] : null, servoUs: f[14] !== undefined ? +f[14] : null,
+           tipMax: f[15] !== undefined ? +f[15] : null };
+    if (idle) { adv = st.adv; rot = st.rot; }
+    return ui();
+  }
+  if (line.startsWith("P,")) { const f = line.split(","); samples.push({ t: +f[1], c: +f[2], l: +f[3] }); drawCurve(); }
+  else if (!line.startsWith("p,")) log("< " + line);
+  for (const w of [...waiters]) if (w.pred(line)) { clearTimeout(w.timer); waiters.delete(w); w.resolve(line); }
+}
+function onNotify(e) {
+  buf += new TextDecoder().decode(e.target.value);
+  let i;
+  while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) onLine(line); }
+}
+function send(text) {
+  if (!rxChar) throw new Error("not connected");
+  const data = new TextEncoder().encode(text + "\n");
+  log("> " + text);
+  writing = writing.then(() => (rxChar.writeValueWithoutResponse ? rxChar.writeValueWithoutResponse(data) : rxChar.writeValue(data))).catch(() => {});
+}
+function waitFor(pred, ms) {
+  return new Promise((resolve, reject) => {
+    const w = { pred, resolve, reject, timer: setTimeout(() => { waiters.delete(w); reject(new Error(`no reply in ${ms / 1000} s`)); }, ms) };
+    waiters.add(w);
+  });
+}
+// One command at a time; resolves on its closing reply, rejects on "err …" (not "err busy").
+function request(cmd, done, ms = 60000) {
+  const my = epoch;
+  const run = async () => {
+    if (my !== epoch) throw new Error("stopped");
+    idle = false;
+    try {
+      const p = waitFor(l => done(l) || (l.startsWith("err") && !l.startsWith("err busy")), ms);
+      send(cmd);
+      const line = await p;
+      if (line.startsWith("err")) throw new Error(line.slice(4));
+      return line;
+    } finally { idle = true; }
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => {});
+  return p;
+}
+const num = l => parseFloat((l.match(/[-+]?\d+(\.\d+)?/) || ["NaN"])[0]);
+
+function stopAll() {
+  epoch++;
+  for (const w of waiters) { clearTimeout(w.timer); w.reject(new Error("stopped")); }
+  waiters.clear(); queue = Promise.resolve(); idle = true; running = false;
+  if (rxChar) send("s");
+  setButtons();
+}
+
+// ---------- moves ----------
+async function advBy(mm) {
+  if (Math.abs(mm) < 0.005) return;
+  const l = await request(`a ${mm.toFixed(2)}`, l => l.startsWith("advance at"), 120000);
+  adv = num(l);
+  if (l.includes("(stopped)")) throw new Error("stopped");
+  if (l.includes("limit switch")) throw new Error("advance limit switch hit");
+}
+async function rotTo(deg) {   // net rotation; a new ring unwinds back through 0
+  for (let guard = 0; Math.abs(deg - rot) > 0.05 && guard < 10; guard++) {
+    const step = Math.max(-90, Math.min(90, deg - rot));
+    const l = await request(`r ${step.toFixed(1)}`, l => l.startsWith("rotation at"), 60000);
+    rot = num(l);
+    if (l.includes("(stopped)")) throw new Error("stopped");
+  }
+}
+const tare = () => request("t", l => l === "load tared", 4000);
+async function sendSpeeds() {
+  await request(`va ${val("advSpeed")}`, l => l.startsWith("advance speed"), 3000);
+  await request(`vr ${val("rotSpeed")}`, l => l.startsWith("rotation speed"), 3000);
+  await request(`v ${Math.round(val("servoUs"))}`, l => l.startsWith("servo offset"), 3000);
+  await request(`kc ${Math.round(val("contact"))}`, l => l.startsWith("contact at"), 3000);
+}
+async function pressHere() {
+  samples = []; drawCurve();
+  const F = Math.round(val("force")), D = Math.round(val("depth") / MM_PER_COUNT);
+  const l = await request(`k ${F} ${D}`, l => l.startsWith("K,"), 30000);
+  const [, travel, contact, peak, why] = l.split(",");
+  if (why === "s") throw new Error("stopped");
+  return { travel: +travel, contact: +contact, peak: +peak, why, slope: slope(samples, +contact) };
+}
+// Least-squares slope of |load| vs travel past contact (counts per mm), middle of the stroke.
+function slope(s, contact) {
+  if (contact < 0) return NaN;
+  const past = s.filter(p => p.c >= contact).map(p => ({ x: (p.c - contact) * MM_PER_COUNT, y: Math.abs(p.l) }));
+  const top = Math.max(0, ...past.map(p => p.x));
+  const win = past.filter(p => p.x >= 0.2 * top);
+  if (win.length < 3) return NaN;
+  const n = win.length, sx = win.reduce((a, p) => a + p.x, 0), sy = win.reduce((a, p) => a + p.y, 0);
+  const sxx = win.reduce((a, p) => a + p.x * p.x, 0), sxy = win.reduce((a, p) => a + p.x * p.y, 0);
+  const den = n * sxx - sx * sx;
+  return den ? (n * sxy - sx * sy) / den : NaN;
+}
+
+function addPoint(x, th, r) {
+  points.push({ x, th, ...r });
+  const ks = points.map(p => p.slope).filter(Number.isFinite).sort((a, b) => a - b);
+  const med = ks.length ? ks[Math.floor(ks.length / 2)] : NaN;
+  $("pts").innerHTML = points.map((p, i) => `<tr><td>${i + 1}</td><td>${p.x.toFixed(1)}</td><td>${p.th.toFixed(0)}</td><td>${p.peak.toLocaleString()}</td>
+    <td>${p.contact >= 0 ? ((p.travel - p.contact) * MM_PER_COUNT).toFixed(2) : "no contact"}</td><td>${Number.isFinite(p.slope) ? Math.round(p.slope).toLocaleString() : "–"}</td>
+    <td>${Number.isFinite(p.slope) && med ? (p.slope / med).toFixed(2) + "×" : "–"}</td><td>${WHY[p.why] || p.why}</td></tr>`).join("");
+  $("pts").parentElement.parentElement.scrollTop = 1e9;
+}
+
+async function guarded(fn) {
+  running = true; setButtons();
+  try { await fn(); }
+  catch (e) { log("# " + e.message); $("progress").textContent = e.message === "stopped" ? "Stopped" : "Error: " + e.message; $("progress").className = "bad"; }
+  finally { running = false; setButtons(); }
+}
+
+async function runRing() {
+  const x0 = val("ringX"), n = Math.max(1, Math.round(val("rings"))), step = val("ringStep"), dth = val("dth");
+  const per = Math.round(360 / dth), total = n * per;
+  if (!st || !st.flags.includes("A") || !st.flags.includes("R")) throw new Error("home first");
+  if (x0 + step * (n - 1) > 150) throw new Error("last ring past 150 mm");
+  points = []; $("pts").innerHTML = "";
+  $("progress").className = "";
+  await sendSpeeds();
+  const t0 = performance.now();
+  let k = 0;
+  for (let ring = 0; ring < n; ring++) {
+    const x = x0 + ring * step;
+    $("progress").textContent = `Ring ${ring + 1}/${n}: moving to x ${x} mm`;
+    await advBy(x - adv);
+    for (let i = 0; i < per; i++) {
+      const th = i * dth;
+      k++;
+      $("progress").textContent = `Ring ${ring + 1}/${n} · point ${k}/${total} · θ ${th}°`;
+      await rotTo(th);
+      await tare();
+      addPoint(x, th, await pressHere());
+    }
+  }
+  const s = (performance.now() - t0) / 1000;
+  $("progress").textContent = `Done: ${total} presses in ${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+  $("progress").className = "ok";
+}
+
+// ---------- view ----------
+function setV(id, text, cls = "") { $(id).textContent = text; $(id).className = "v " + cls; }
+function ui() {
+  if (!st) return;
+  const has = c => st.flags.includes(c);
+  setV("adv", st.adv.toFixed(2) + " mm"); $("advH").textContent = has("A") ? "homed" : "not homed"; $("advH").className = "s " + (has("A") ? "ok" : "warn");
+  setV("rot", st.rot.toFixed(1) + "°"); $("rotH").textContent = has("R") ? "homed" : "not homed"; $("rotH").className = "s " + (has("R") ? "ok" : "warn");
+  if (st.tip === null) { setV("tip", "–", "bad"); $("tipH").textContent = "encoder not answering"; $("tipH").className = "s bad"; }
+  else { setV("tip", (st.tip * MM_PER_COUNT).toFixed(2) + " mm"); $("tipH").textContent = `${st.tip} counts · ` + (st.dir ? "direction learned" : "push forward once to unlock back"); $("tipH").className = "s " + (st.dir ? "ok" : "warn"); }
+  setV("load", st.load === null ? "not ready" : st.load.toLocaleString(), st.load === null ? "bad" : "");
+  $("tipNow").textContent = st.tip === null ? "–" : `${st.tip} counts · ${(st.tip * MM_PER_COUNT).toFixed(2)} mm`;
+  $("maxNow").textContent = st.tipMax === null ? "old firmware" : `${st.tipMax} counts · ${(st.tipMax * MM_PER_COUNT).toFixed(2)} mm`;
+  if (st.rotSpeed !== null) $("boardSpeeds").textContent = `board: ${st.rotSpeed}°/s · ${st.advSpeed} mm/s · ${st.servoUs} µs`;
+}
+function drawCurve() {
+  const cv = $("curve"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  g.font = "24px -apple-system, sans-serif"; g.fillStyle = "#6b6b66";
+  if (samples.length < 2) { g.fillText("no press yet", 30, H / 2); return; }
+  const xs = samples.map(s => s.c * MM_PER_COUNT), ys = samples.map(s => Math.abs(s.l));
+  const xMax = Math.max(1, ...xs), yMax = Math.max(1000, ...ys, val("force"));
+  const L = 120, B = 50, X = x => L + x / xMax * (W - L - 20), Y = y => H - B - y / yMax * (H - B - 20);
+  g.strokeStyle = "#e3e3de"; g.lineWidth = 1;
+  for (const f of [0, 0.5, 1]) { g.beginPath(); g.moveTo(L, Y(f * yMax)); g.lineTo(W, Y(f * yMax)); g.stroke(); g.fillText(Math.round(f * yMax).toLocaleString(), 4, Y(f * yMax) + 8); }
+  g.fillText("0", L - 6, H - 14); g.fillText(xMax.toFixed(1) + " mm", W - 110, H - 14);
+  g.setLineDash([8, 6]); g.strokeStyle = "#b3261e"; g.beginPath(); g.moveTo(L, Y(val("force"))); g.lineTo(W, Y(val("force"))); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = "#2f5bd3"; g.lineWidth = 4; g.beginPath();
+  xs.forEach((x, i) => i ? g.lineTo(X(x), Y(ys[i])) : g.moveTo(X(x), Y(ys[i])));
+  g.stroke();
+}
+function updatePlan() {
+  const n = Math.max(1, Math.round(val("rings"))), per = Math.round(360 / val("dth"));
+  const perPress = val("dth") / val("rotSpeed") + 0.6 + 1.5 * 100 / Math.max(20, val("servoUs"));
+  const perRing = (360 - val("dth")) / val("rotSpeed") + val("ringStep") / val("advSpeed");
+  const s = n * per * perPress + (n - 1) * perRing;
+  $("plan").textContent = `${n * per} presses (${per} per ring), about ${Math.floor(s / 60)} min ${Math.round(s % 60)} s at these speeds.`;
+}
+function setButtons() {
+  const on = !!rxChar;
+  for (const id of ["sendSpeeds", "tare", "pressOne", "retract", "home", "run", "burstBack", "burstFwd", "extendMax", "saveMax", "saveMaxHere"]) $(id).disabled = !on || running;
+}
+
+// ---------- wiring ----------
+function setStatus(text, ok) { $("status").textContent = text; $("status").style.color = ok ? "var(--ok)" : "var(--ink)"; }
+function onDisconnected() { rxChar = null; stopAll(); setStatus("Disconnected", false); $("connect").disabled = false; $("disconnect").disabled = true; setButtons(); log("# disconnected"); }
+
+$("connect").onclick = async () => {
+  if (!navigator.bluetooth) { setStatus("No Web Bluetooth here. Use Chrome.", false); return; }
+  try {
+    setStatus("Choose PalpMapper in the popup…", false);
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }, { namePrefix: "PalpMapper" }], optionalServices: [NUS] });
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    setStatus("Connecting…", false);
+    const svc = await (await device.gatt.connect()).getPrimaryService(NUS);
+    const txChar = await svc.getCharacteristic(TX);
+    rxChar = await svc.getCharacteristic(RX);
+    buf = "";
+    await txChar.startNotifications();
+    txChar.addEventListener("characteristicvaluechanged", onNotify);
+    setStatus(`Connected to ${device.name || "device"}`, true);
+    $("connect").disabled = true; $("disconnect").disabled = false; setButtons(); log("# connected");
+  } catch (err) { setStatus("Not connected: " + err.message, false); }
+};
+$("disconnect").onclick = () => { if (device?.gatt?.connected) device.gatt.disconnect(); };
+$("stop").onclick = stopAll;
+document.addEventListener("keydown", e => { if (e.key === "Escape") stopAll(); });
+$("sendSpeeds").onclick = () => guarded(sendSpeeds);
+$("tare").onclick = () => guarded(tare);
+$("retract").onclick = () => guarded(() => request("kr", l => l.startsWith("retracted"), 15000));
+$("pressOne").onclick = () => guarded(async () => { await sendSpeeds(); await tare(); const r = await pressHere(); addPoint(adv, ((rot % 360) + 360) % 360, r); });
+$("home").onclick = () => guarded(async () => {
+  if (st && st.dir && st.tip > 60) await request("kr", l => l.startsWith("retracted"), 15000);
+  await request("e", l => l.startsWith("drivers on"), 3000);
+  await request("h", l => l.startsWith("rotation homed"), 240000);
+  adv = 1; rot = 0;
+});
+$("run").onclick = () => guarded(runRing);
+$("burstFwd").onclick = () => guarded(async () => { await request(`v ${Math.round(val("servoUs"))}`, l => l.startsWith("servo offset"), 3000); await request("f", l => l.startsWith("servo burst"), 5000); });
+$("burstBack").onclick = () => guarded(async () => { await request(`v ${Math.round(val("servoUs"))}`, l => l.startsWith("servo offset"), 3000); await request("b", l => l.startsWith("servo burst"), 5000); });
+$("extendMax").onclick = () => guarded(() => request("ke", l => l.startsWith("extended"), 10000));
+$("saveMax").onclick = () => guarded(() => request(`km ${Math.round(val("maxIn"))}`, l => l.startsWith("max extension"), 3000));
+$("saveMaxHere").onclick = () => guarded(async () => {
+  if (!st || st.tip === null) throw new Error("encoder not answering");
+  await request(`km ${st.tip}`, l => l.startsWith("max extension"), 3000);
+  $("maxIn").value = st.tip;
+});
+for (const r of document.querySelectorAll("input[type=range]")) {
+  const box = $(r.dataset.for);
+  r.value = box.value;
+  r.oninput = () => { box.value = r.value; updatePlan(); };
+  box.addEventListener("input", () => { r.value = box.value; updatePlan(); });
+}
+for (const id of ["rings", "dth", "ringStep"]) $(id).addEventListener("input", updatePlan);
+updatePlan(); drawCurve(); setButtons();
+</script>
+</body>
+</html>

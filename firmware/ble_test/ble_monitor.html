@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PalpMapper BLE link test</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e3de; --ok:#1f7a4d; --bad:#b3261e; --acc:#2f5bd3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:900px; margin:32px auto; padding:0 20px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--mute); margin:0 0 20px; }
+  .bar { display:flex; gap:12px; align-items:center; margin-bottom:20px; }
+  button { font:inherit; padding:8px 16px; border-radius:8px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button:disabled { opacity:.4; cursor:default; }
+  #status { font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-bottom:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .k { color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .v { font-size:26px; font-variant-numeric:tabular-nums; font-weight:600; margin-top:2px; }
+  .s { color:var(--mute); font-size:13px; font-variant-numeric:tabular-nums; }
+  canvas { width:100%; height:140px; display:block; }
+  pre { margin:0; height:180px; overflow:auto; font:12px/1.5 ui-monospace, Menlo, monospace; color:var(--mute); }
+  .warn { color:var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>PalpMapper BLE link test</h1>
+  <p class="sub">Chrome or Edge only. Connects to the ESP32 named "PalpMapper" over the Nordic UART Service.</p>
+
+  <div class="bar">
+    <button id="connect" class="primary">Connect</button>
+    <button id="disconnect" disabled>Disconnect</button>
+    <span id="status">Not connected</span>
+  </div>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="k" style="margin-bottom:8px">Commands (needs ble_motor.ino; ble_test ignores them)</div>
+    <div class="bar" style="margin:0; flex-wrap:wrap">
+      <button class="cmd" data-c="e">Drivers on</button>
+      <button class="cmd" data-c="o">Drivers off</button>
+      <button class="cmd" data-c="s">Stop</button>
+      <button class="cmd" data-c="a 5">Advance +5 mm</button>
+      <button class="cmd" data-c="a -5">Advance −5 mm</button>
+      <button class="cmd" data-c="r 30">Rotate +30°</button>
+      <button class="cmd" data-c="r -30">Rotate −30°</button>
+      <input id="cmdIn" placeholder="e.g. a 2.5" style="font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; width:130px">
+      <button id="cmdSend">Send</button>
+      <span id="reply" class="s"></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="k">Counter</div><div class="v" id="count">–</div><div class="s" id="esptime">ESP uptime –</div></div>
+    <div class="card"><div class="k">Rate</div><div class="v" id="rate">–</div><div class="s">messages/s (expect 20)</div></div>
+    <div class="card"><div class="k">Missed</div><div class="v" id="missed">0</div><div class="s" id="missedPct">gaps in the count</div></div>
+    <div class="card"><div class="k">Round trip</div><div class="v" id="rtt">–</div><div class="s" id="rttStats">ping every 1 s</div></div>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="k">Arrival gap</div><div class="v" id="gap">–</div><div class="s" id="gapStats">min / max, last 100</div></div>
+    <div class="card"><div class="k">Added delay</div><div class="v" id="lag">–</div><div class="s">vs the fastest message so far</div></div>
+    <div class="card"><div class="k">Connected for</div><div class="v" id="age">–</div><div class="s" id="reconn">&nbsp;</div></div>
+    <div class="card"><div class="k">Received</div><div class="v" id="total">0</div><div class="s">lines since connect</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="k">Added delay per message (ms), last 200</div>
+    <canvas id="plot" width="1720" height="280"></canvas>
+  </div>
+  <div class="card"><div class="k">Raw lines</div><pre id="log"></pre></div>
+</main>
+
+<script>
+const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const RX  = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";  // we write here
+const TX  = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";  // ESP32 notifies here
+const $ = id => document.getElementById(id);
+
+let device = null, rxChar = null, pingTimer = null, uiTimer = null;
+let buf = "", st = null;
+
+function reset() {
+  st = { last: null, total: 0, missed: 0, arrivals: [], gaps: [], lags: [], minOffset: Infinity,
+         rtts: [], t0: performance.now(), espMs: null, count: null };
+}
+
+function log(line) {
+  const el = $("log");
+  el.textContent += line + "\n";
+  const lines = el.textContent.split("\n");
+  if (lines.length > 200) el.textContent = lines.slice(-200).join("\n");
+  el.scrollTop = el.scrollHeight;
+}
+
+function onLine(line, tArrive) {
+  log(line);
+  if (line.startsWith("p,")) {                      // pong
+    const sent = parseFloat(line.slice(2));
+    const rtt = tArrive - sent;
+    st.rtts.push(rtt); if (st.rtts.length > 30) st.rtts.shift();
+    return;
+  }
+  if (!/^\d+,\d+$/.test(line)) { $("reply").textContent = line; return; }   // device reply, not a count
+  const [c, ms] = line.split(",").map(Number);
+  if (!Number.isFinite(c) || !Number.isFinite(ms)) return;
+  st.total++;
+  if (st.last !== null && c > st.last + 1) st.missed += c - st.last - 1;
+  if (st.arrivals.length) { st.gaps.push(tArrive - st.arrivals[st.arrivals.length - 1]); if (st.gaps.length > 100) st.gaps.shift(); }
+  st.arrivals.push(tArrive); if (st.arrivals.length > 200) st.arrivals.shift();
+  // Clock offset between laptop and ESP32: its smallest value is the fastest delivery seen,
+  // so (offset - min) is how much later than that best case each message arrived.
+  const off = tArrive - ms;
+  if (off < st.minOffset) { st.minOffset = off; }
+  st.lags.push(off); if (st.lags.length > 200) st.lags.shift();
+  st.last = c; st.count = c; st.espMs = ms;
+}
+
+function onNotify(e) {
+  const t = performance.now();
+  buf += new TextDecoder().decode(e.target.value);
+  let i;
+  while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) onLine(line, t); }
+}
+
+async function send(text) {
+  if (!rxChar) return;
+  const data = new TextEncoder().encode(text + "\n");
+  try {
+    if (rxChar.writeValueWithoutResponse) await rxChar.writeValueWithoutResponse(data);
+    else await rxChar.writeValue(data);
+  } catch (err) { /* a ping can collide with another write; skip it */ }
+}
+
+const fmt = (x, d = 1) => Number.isFinite(x) ? x.toFixed(d) : "–";
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+
+function draw() {
+  const cv = $("plot"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const lags = st.lags.map(o => o - st.minOffset);
+  if (lags.length < 2) return;
+  const top = Math.max(50, Math.max(...lags) * 1.1);
+  g.strokeStyle = "#e3e3de"; g.lineWidth = 1; g.fillStyle = "#6b6b66"; g.font = "22px -apple-system, sans-serif";
+  for (const v of [0, top / 2, top]) { const y = H - 10 - (v / top) * (H - 30); g.beginPath(); g.moveTo(60, y); g.lineTo(W, y); g.stroke(); g.fillText(v.toFixed(0), 4, y + 7); }
+  g.strokeStyle = "#2f5bd3"; g.lineWidth = 3; g.beginPath();
+  lags.forEach((v, k) => { const x = 60 + (k / 199) * (W - 70), y = H - 10 - (v / top) * (H - 30); k ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke();
+}
+
+function ui() {
+  if (!st) return;
+  const now = performance.now();
+  $("count").textContent = st.count ?? "–";
+  $("esptime").textContent = st.espMs == null ? "ESP uptime –" : `ESP uptime ${(st.espMs / 1000).toFixed(1)} s`;
+  const recent = st.arrivals.filter(t => now - t < 2000).length;
+  $("rate").textContent = fmt(recent / 2, 1);
+  $("missed").textContent = st.missed;
+  $("missed").className = "v" + (st.missed ? " warn" : "");
+  $("missedPct").textContent = st.total ? `${fmt(100 * st.missed / (st.total + st.missed), 2)} % of messages` : "gaps in the count";
+  if (st.rtts.length) {
+    $("rtt").textContent = fmt(st.rtts[st.rtts.length - 1], 0) + " ms";
+    $("rttStats").textContent = `avg ${fmt(avg(st.rtts), 0)} · min ${fmt(Math.min(...st.rtts), 0)} · max ${fmt(Math.max(...st.rtts), 0)} ms`;
+  }
+  if (st.gaps.length) {
+    $("gap").textContent = fmt(avg(st.gaps), 1) + " ms";
+    $("gapStats").textContent = `min ${fmt(Math.min(...st.gaps), 1)} / max ${fmt(Math.max(...st.gaps), 1)} ms (sent every 50)`;
+  }
+  if (st.lags.length) $("lag").textContent = fmt(st.lags[st.lags.length - 1] - st.minOffset, 0) + " ms";
+  $("age").textContent = fmt((now - st.t0) / 1000, 0) + " s";
+  $("total").textContent = st.total;
+  draw();
+}
+
+function setStatus(text, ok) { $("status").textContent = text; $("status").style.color = ok ? "var(--ok)" : "var(--ink)"; }
+
+function onDisconnected() {
+  clearInterval(pingTimer); clearInterval(uiTimer); rxChar = null;
+  setStatus("Disconnected", false);
+  $("connect").disabled = false; $("disconnect").disabled = true;
+  log("# disconnected");
+}
+
+$("connect").onclick = async () => {
+  if (!navigator.bluetooth) {
+    setStatus("This browser has no Web Bluetooth. Use Chrome or Edge (see the note in the chat).", false);
+    return;
+  }
+  try {
+    setStatus("Choose PalpMapper in the popup…", false);
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }, { namePrefix: "PalpMapper" }], optionalServices: [NUS] });
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    setStatus("Connecting…", false);
+    const gatt = await device.gatt.connect();
+    const svc = await gatt.getPrimaryService(NUS);
+    const txChar = await svc.getCharacteristic(TX);
+    rxChar = await svc.getCharacteristic(RX);
+    await txChar.startNotifications();
+    txChar.addEventListener("characteristicvaluechanged", onNotify);
+    reset(); buf = "";
+    setStatus(`Connected to ${device.name || "device"}`, true);
+    $("connect").disabled = true; $("disconnect").disabled = false;
+    log("# connected");
+    pingTimer = setInterval(() => send("p," + performance.now().toFixed(1)), 1000);
+    uiTimer = setInterval(ui, 100);
+  } catch (err) {
+    setStatus("Not connected: " + err.message, false);
+  }
+};
+
+document.querySelectorAll(".cmd").forEach(b => b.onclick = () => { send(b.dataset.c); log("> " + b.dataset.c); });
+$("cmdSend").onclick = () => { const v = $("cmdIn").value.trim(); if (v) { send(v); log("> " + v); } };
+$("cmdIn").addEventListener("keydown", e => { if (e.key === "Enter") $("cmdSend").click(); });
+$("disconnect").onclick = () => { if (device?.gatt?.connected) device.gatt.disconnect(); };
+reset();
+</script>
+</body>
+</html>
