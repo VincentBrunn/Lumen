@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite it as below."
+type: software
+title: "Lumen: An Endoluminal Palpation Mapper"
+abstract: "A three-axis robotic end effector that presses the wall of a lumen, measures force against indentation depth, and stores a stiffness map, with an adaptive coarse-to-fine scan. Hardware design files, firmware, a browser application with a simulator, and a simulated validation study."
+authors:
+  - family-names: Brunn
+    given-names: Vincent
+    affiliation: "Boston University"
+  - name: "ME 571 Group 1, Boston University"
+date-released: 2026-12-09
+license: MIT
+repository-code: "https://github.com/VincentBrunn/Lumen"
+url: "https://vincentbrunn.github.io/Lumen/"
+keywords:
+  - medical robotics
+  - palpation
+  - stiffness mapping
+  - tactile sensing
+  - ESP32
+  - open hardware

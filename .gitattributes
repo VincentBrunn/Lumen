@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.stl binary
+*.3mf binary
+*.f3d binary
+*.step text eol=lf -diff linguist-generated
+*.mp4 binary
+*.gif binary
+*.pdf binary
+*.pptx binary
+*.woff2 binary
+*.bin binary
+docs/app/** linguist-generated
+docs/assets/vendor/** linguist-vendored
+docs/wiring/index.html linguist-generated
+docs/concept/index.html linguist-generated
+software/docs/study/data/** linguist-generated
+software/package-lock.json linguist-generated
