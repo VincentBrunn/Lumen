@@ -1,0 +1,32 @@
+Section,Part,Qty,Unit cost (USD),Total (USD),Source,Notes
+Electronics,ESP32-S3-DevKitC-1,1,15.00,15.00,On hand,"Genuine Espressif board (WROOM-1), mounted on a 44-pin screw-terminal breakout"
+Electronics,"ESP32-S3 44-pin ""1 into 2"" screw-terminal breakout",1,,,Bought,"Carries the DevKit; every sensor and the servo land on its screw terminals"
+Electronics,7 x 9 cm perfboard + female headers (driver board),1,6.00,6.00,Lab stock,"Carries both A4988s, the 5 V buck, bulk capacitors and the motor connectors"
+Electronics,2 x 8 cm perfboard (carriage hub),1,,,Lab stock,"Junction on the moving carriage for servo, encoder, home sensor and HX711"
+Electronics,A4988 stepper driver (HiLetgo),2,2.40,4.80,On hand,"1/16 microstep by MS1-MS3; Vref 0.80 V = 1.0 A on R100 sense resistors; heatsinks fitted"
+Electronics,Stick-on heatsinks for A4988,2,,,On hand,Needed to run about 1.0 A on the 1.5 A motors
+Power,"DROK mini buck converter, 4.5-20 V to 5 V",1,0.87,0.87,On hand (6-pack 5.24),"Set to 5.20 V; stands upright on the driver board; feeds the servo and the HX711"
+Power,Electrolytic capacitor 100 uF 35 V,2,0.30,0.60,Bought,One across each driver's motor supply
+Power,12 V bench supply (>= 3 A),1,,,Lab,"A 12 V 5 A barrel-jack adapter (24.95) is the planned replacement"
+Motion,"NEMA 17 stepper, StepperOnline 17HS15-1504S-X1 (advance)",1,23.74,23.74,On hand,"39 mm body, 45 N cm, 1.5 A"
+Motion,"NEMA 17 stepper, StepperOnline 17HE15-1504S (rotation)",1,23.74,23.74,On hand,"38 mm body, 42 N cm, 1.5 A"
+Motion,"T8 lead screw kit, 300 mm (brass nut, KP08 pillow block, 5-8 mm coupler)",1,29.99,29.99,On hand,"8 mm lead; screw cut to 300 mm overall"
+Motion,MGN12H linear rail 250 mm with one carriage block,1,24.95,24.95,Bought,
+Motion,608ZZ bearings (10-pack),1,8.88,8.88,Bought,"9 used: 6 in the rotation yoke, 3 in the mouth bushing"
+Motion,DAOKI JL012-13.5-2 hinge-lever micro switch,1,1.00,1.00,On hand (20-pack 19.99),Advance-axis home switch
+Sensing,"LM393 slotted optical sensor module, 5 mm slot (DAOKI)",1,1.66,1.66,Bought (5-pack 8.29),"Rotation home, non-contact; runs on 3.3 V"
+Sensing,5 kg bar load cell 75 x 12.7 x 12.7 mm + HX711 (ShangHJ kit),1,4.00,4.00,Bought (4-set kit 15.99),"The kit's HX711 boards are fixed at 10 samples/s"
+Sensing,SparkFun HX711 amplifier SEN-13879,1,11.50,11.50,Bought,"RATE jumper selects 10 or 80 samples/s; the machine was run at 10 samples/s"
+Sensing,AS5600 magnetic encoder module + magnet,1,6.00,6.00,On hand,"Reads the press pinion; depth sensor"
+Press head,MG90S micro servo (metal gear),1,6.40,6.40,On hand,"Drives the 15-tooth pinion and rack; the unit fitted is a continuous-rotation type, so the firmware moves it in bursts and closes the loop on the encoder"
+Phantom,"4 in Schedule 40 PVC pipe, 2 ft",1,16.36,16.36,Home Depot,"Phantom lumen; 300 mm long in CAD"
+Phantom,"Neoprene sponge rubber sheet, 1/4 in (6.35 mm)",1,14.99,14.99,Amazon,"One layer lines the pipe: wall bore 89.6 mm"
+Structure,"1-1/4 in Schedule 40 PVC pipe, 2 ft",1,5.47,5.47,Home Depot,"Probe shaft, cut to 450 mm"
+Fasteners,"Heat-set insert kit, M2-M5",1,15.14,15.14,Bought,"M5 x4 (yoke to carriage), M3 in the head, head plug, saddles and shell mounts"
+Fasteners,"M8-1.25 x 25 hex bolt + nut",9,0.60,5.40,Amazon,Axles for the 608 bearings
+Fasteners,"Metric screw and nut assortment, M2-M5",1,15.00,15.00,Lab stock,"Counts per size are in hardware/assembly/README.md"
+Wiring,JST-XH / Dupont crimp kit,1,12.00,12.00,Lab stock,
+Wiring,Servo extension lead (about 1 m),1,3.00,3.00,Bought,
+Wiring,"Hook-up wire: 20-22 AWG (5 V pair), 24 AWG, 28 AWG silicone",,,,Lab stock,"Cut lengths are in hardware/electronics/README.md"
+Printing,"PLA filament (machine parts, base tiles and shell)",,,,Lab stock,"Not counted toward the course budget"
+Printing,"3 mm clear acrylic, 584.2 x 167 mm, laser cut",1,,,Lab stock,Slide-in side window of the V2 shell
