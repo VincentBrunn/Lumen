@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PalpMapper bench (BLE)</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e3e3de; --ok:#1f7a4d; --bad:#b3261e; --acc:#2f5bd3; --warn:#9a6700; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1040px; margin:28px auto; padding:0 20px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  h2 { font-size:13px; color:var(--mute); text-transform:uppercase; letter-spacing:.05em; margin:22px 0 8px; }
+  .sub { color:var(--mute); margin:0 0 18px; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; padding:7px 13px; border-radius:8px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.stop { background:var(--bad); color:#fff; border-color:var(--bad); font-weight:700; padding:7px 22px; }
+  button:disabled { opacity:.4; cursor:default; }
+  input { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; width:140px; }
+  #status { font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:11px 13px; }
+  .k { color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .v { font-size:24px; font-variant-numeric:tabular-nums; font-weight:600; margin-top:2px; }
+  .s { color:var(--mute); font-size:13px; font-variant-numeric:tabular-nums; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .ctl { display:grid; grid-template-columns:120px 1fr; gap:8px 12px; align-items:center; }
+  .ctl .k { margin:0; }
+  canvas { width:100%; height:120px; display:block; }
+  pre { margin:0; height:170px; overflow:auto; font:12px/1.5 ui-monospace, Menlo, monospace; color:var(--mute); }
+  #reply { font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PalpMapper bench</h1>
+  <p class="sub">Chrome or Edge. Needs <code>ble_full.ino</code> on the ESP32. Esc or the red button stops any move.</p>
+
+  <div class="bar">
+    <button id="connect" class="primary">Connect</button>
+    <button id="disconnect" disabled>Disconnect</button>
+    <span id="status">Not connected</span>
+  </div>
+
+  <h2>Controls</h2>
+  <div class="card ctl">
+    <div class="k">Motion</div>
+    <div class="bar">
+      <button class="stop" data-c="s">STOP</button>
+      <button data-c="e">Drivers on</button>
+      <button data-c="o">Drivers off</button>
+      <button data-c="h">Home all</button>
+      <button data-c="ha">Home advance</button>
+      <button data-c="hr">Home rotation</button>
+    </div>
+    <div class="k">Advance</div>
+    <div class="bar">
+      <button data-c="a -10">−10 mm</button><button data-c="a -1">−1 mm</button>
+      <button data-c="a 1">+1 mm</button><button data-c="a 10">+10 mm</button>
+    </div>
+    <div class="k">Rotation</div>
+    <div class="bar">
+      <button data-c="r -30">−30°</button><button data-c="r -5">−5°</button>
+      <button data-c="r 5">+5°</button><button data-c="r 30">+30°</button>
+    </div>
+    <div class="k">Servo</div>
+    <div class="bar">
+      <button data-c="b">Burst back</button><button data-c="f">Burst forward</button>
+      <button data-c="g -10">Encoder −10°</button><button data-c="g 10">Encoder +10°</button>
+      <button data-c="c">Neutral</button><button data-c="x">Limp</button>
+    </div>
+    <div class="k">Sensors</div>
+    <div class="bar">
+      <button data-c="t">Tare load cell</button><button data-c="i">I2C scan</button>
+    </div>
+    <div class="k">Command</div>
+    <div class="bar">
+      <input id="cmdIn" placeholder="e.g. a 2.5"><button id="cmdSend">Send</button>
+      <span id="reply" class="s"></span>
+    </div>
+  </div>
+
+  <h2>Machine</h2>
+  <div class="grid">
+    <div class="card"><div class="k">Advance</div><div class="v" id="adv">–</div><div class="s" id="advH">not homed</div></div>
+    <div class="card"><div class="k">Rotation</div><div class="v" id="rot">–</div><div class="s" id="rotH">not homed</div></div>
+    <div class="card"><div class="k">Drivers</div><div class="v" id="drv">–</div><div class="s">motors hold when on</div></div>
+    <div class="card"><div class="k">Home sensors</div><div class="v" style="font-size:16px; line-height:1.6">
+      <div>Advance switch: <span id="advSw">–</span></div><div>Rotation slot: <span id="rotSw">–</span></div></div></div>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <div class="card"><div class="k">Encoder</div><div class="v" id="enc">–</div><div class="s" id="mag">magnet –</div></div>
+    <div class="card"><div class="k">Load cell</div><div class="v" id="load">–</div><div class="s">counts from tare (not calibrated)</div></div>
+    <div class="card"><div class="k">Servo</div><div class="v" id="servo">–</div><div class="s">pulse width</div></div>
+    <div class="card"><div class="k">ESP32 uptime</div><div class="v" id="up">–</div><div class="s" id="cnt">status #–</div></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr; margin-top:10px">
+    <div class="card"><div class="k">Load cell, last 30 s</div><canvas id="plotLoad" width="900" height="240"></canvas></div>
+    <div class="card"><div class="k">Encoder angle (deg), last 30 s</div><canvas id="plotEnc" width="900" height="240"></canvas></div>
+  </div>
+
+  <h2>Link</h2>
+  <div class="grid">
+    <div class="card"><div class="k">Rate</div><div class="v" id="rate">–</div><div class="s">status lines/s (expect 10)</div></div>
+    <div class="card"><div class="k">Missed</div><div class="v" id="missed">0</div><div class="s">gaps in the count</div></div>
+    <div class="card"><div class="k">Round trip</div><div class="v" id="rtt">–</div><div class="s" id="rttStats">ping every 1 s</div></div>
+    <div class="card"><div class="k">Added delay</div><div class="v" id="lag">–</div><div class="s">vs the fastest line so far</div></div>
+  </div>
+
+  <h2>Log</h2>
+  <div class="card"><pre id="log"></pre></div>
+</main>
+
+<script>
+const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const RX  = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const TX  = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const $ = id => document.getElementById(id);
+const MAG = { o: "ok", w: "too weak", s: "too strong", n: "not detected", "-": "no answer at 0x36", "?": "status unreadable" };
+
+let device = null, rxChar = null, pingTimer = null, uiTimer = null, buf = "", st = null, writing = Promise.resolve();
+
+function reset() {
+  st = { last: null, missed: 0, arrivals: [], minOffset: Infinity, lags: [], rtts: [], s: null, loads: [], encs: [] };
+}
+function log(line) {
+  const el = $("log");
+  el.textContent += line + "\n";
+  const lines = el.textContent.split("\n");
+  if (lines.length > 300) el.textContent = lines.slice(-300).join("\n");
+  el.scrollTop = el.scrollHeight;
+}
+const push = (a, v, n) => { a.push(v); if (a.length > n) a.shift(); };
+
+function onLine(line, t) {
+  if (line.startsWith("p,")) { push(st.rtts, t - parseFloat(line.slice(2)), 30); return; }
+  if (!line.startsWith("S,")) { log("< " + line); $("reply").textContent = line; $("reply").className = line.startsWith("err") ? "bad" : ""; return; }
+  const f = line.split(",");
+  if (f.length < 10) return;   // S + 9 fields
+  const s = { count: +f[1], ms: +f[2], rot: +f[3] / 10, adv: +f[4] / 100, flags: f[5], enc: +f[6], mag: f[7],
+              load: f[8] === "x" ? null : +f[8], servo: +f[9] };
+  if (st.last !== null && s.count > st.last + 1) st.missed += s.count - st.last - 1;
+  st.last = s.count;
+  push(st.arrivals, t, 100);
+  const off = t - s.ms; if (off < st.minOffset) st.minOffset = off; push(st.lags, off, 300);
+  push(st.loads, s.load, 300);
+  push(st.encs, s.enc >= 0 ? s.enc * 360 / 4096 : null, 300);
+  st.s = s;
+}
+function onNotify(e) {
+  const t = performance.now();
+  buf += new TextDecoder().decode(e.target.value);
+  let i;
+  while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) onLine(line, t); }
+}
+function send(text) {   // serialised so two quick writes never collide
+  if (!rxChar) return;
+  const data = new TextEncoder().encode(text + "\n");
+  writing = writing.then(() => (rxChar.writeValueWithoutResponse ? rxChar.writeValueWithoutResponse(data) : rxChar.writeValue(data))).catch(() => {});
+}
+function cmd(text) { if (!rxChar) return; send(text); log("> " + text); }
+
+const fmt = (x, d = 1) => Number.isFinite(x) ? x.toFixed(d) : "–";
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+function setV(id, text, cls = "") { $(id).textContent = text; $(id).className = "v " + cls; }
+
+function plot(id, data, color) {
+  const cv = $(id), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const pts = data.map((v, k) => [k, v]).filter(p => p[1] !== null && Number.isFinite(p[1]));
+  if (pts.length < 2) { g.fillStyle = "#6b6b66"; g.font = "22px -apple-system, sans-serif"; g.fillText("no data", 20, H / 2); return; }
+  let lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  const X = k => 90 + (k / 299) * (W - 100), Y = v => H - 12 - ((v - lo) / (hi - lo)) * (H - 30);
+  g.strokeStyle = "#e3e3de"; g.lineWidth = 1; g.fillStyle = "#6b6b66"; g.font = "20px -apple-system, sans-serif";
+  for (const v of [lo, (lo + hi) / 2, hi]) { const y = Y(v); g.beginPath(); g.moveTo(90, y); g.lineTo(W, y); g.stroke(); g.fillText(Math.abs(v) >= 1000 ? v.toFixed(0) : v.toFixed(1), 2, y + 6); }
+  g.strokeStyle = color; g.lineWidth = 3; g.beginPath();
+  pts.forEach(([k, v], j) => j ? g.lineTo(X(k), Y(v)) : g.moveTo(X(k), Y(v)));
+  g.stroke();
+}
+
+function ui() {
+  const now = performance.now(), s = st.s;
+  $("rate").textContent = fmt(st.arrivals.filter(t => now - t < 2000).length / 2, 1);
+  setV("missed", st.missed, st.missed ? "bad" : "");
+  if (st.rtts.length) { $("rtt").textContent = fmt(st.rtts[st.rtts.length - 1], 0) + " ms"; $("rttStats").textContent = `avg ${fmt(avg(st.rtts), 0)} · max ${fmt(Math.max(...st.rtts), 0)} ms`; }
+  if (st.lags.length) $("lag").textContent = fmt(st.lags[st.lags.length - 1] - st.minOffset, 0) + " ms";
+  if (!s) return;
+  const has = c => s.flags.includes(c);
+  setV("adv", fmt(s.adv, 2) + " mm"); $("advH").textContent = has("A") ? "homed" : "not homed (from power-up)"; $("advH").className = "s " + (has("A") ? "ok" : "warn");
+  setV("rot", fmt(s.rot, 1) + "°");   $("rotH").textContent = has("R") ? "homed" : "not homed (from power-up)"; $("rotH").className = "s " + (has("R") ? "ok" : "warn");
+  setV("drv", has("E") ? "ON" : "off", has("E") ? "ok" : "");
+  $("advSw").textContent = has("a") ? "PRESSED (or broken wire)" : "clear"; $("advSw").className = has("a") ? "warn" : "ok";
+  $("rotSw").textContent = has("r") ? "vane in slot" : "clear"; $("rotSw").className = has("r") ? "warn" : "ok";
+  setV("enc", s.enc >= 0 ? fmt(s.enc * 360 / 4096, 1) + "°" : "–");
+  $("mag").textContent = "magnet " + (MAG[s.mag] || s.mag); $("mag").className = "s " + (s.mag === "o" ? "ok" : "bad");
+  setV("load", s.load === null ? "not ready" : s.load.toLocaleString(), s.load === null ? "bad" : "");
+  setV("servo", s.servo ? s.servo + " µs" : "off");
+  $("up").textContent = fmt(s.ms / 1000, 0) + " s"; $("cnt").textContent = "status #" + s.count;
+  plot("plotLoad", st.loads, "#2f5bd3");
+  plot("plotEnc", st.encs, "#1f7a4d");
+}
+
+function setStatus(text, ok) { $("status").textContent = text; $("status").style.color = ok ? "var(--ok)" : "var(--ink)"; }
+function onDisconnected() {
+  clearInterval(pingTimer); clearInterval(uiTimer); rxChar = null;
+  setStatus("Disconnected", false); $("connect").disabled = false; $("disconnect").disabled = true; log("# disconnected");
+}
+
+$("connect").onclick = async () => {
+  if (!navigator.bluetooth) { setStatus("No Web Bluetooth in this browser. Use Chrome or Edge.", false); return; }
+  try {
+    setStatus("Choose PalpMapper in the popup…", false);
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }, { namePrefix: "PalpMapper" }], optionalServices: [NUS] });
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    setStatus("Connecting…", false);
+    const svc = await (await device.gatt.connect()).getPrimaryService(NUS);
+    const txChar = await svc.getCharacteristic(TX);
+    rxChar = await svc.getCharacteristic(RX);
+    await txChar.startNotifications();
+    txChar.addEventListener("characteristicvaluechanged", onNotify);
+    reset(); buf = "";
+    setStatus(`Connected to ${device.name || "device"}`, true);
+    $("connect").disabled = true; $("disconnect").disabled = false; log("# connected");
+    pingTimer = setInterval(() => send("p," + performance.now().toFixed(1)), 1000);
+    uiTimer = setInterval(ui, 100);
+  } catch (err) { setStatus("Not connected: " + err.message, false); }
+};
+$("disconnect").onclick = () => { if (device?.gatt?.connected) device.gatt.disconnect(); };
+document.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => cmd(b.dataset.c));
+$("cmdSend").onclick = () => { const v = $("cmdIn").value.trim(); if (v) cmd(v); };
+$("cmdIn").addEventListener("keydown", e => { if (e.key === "Enter") $("cmdSend").click(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") cmd("s"); });
+reset();
+</script>
+</body>
+</html>

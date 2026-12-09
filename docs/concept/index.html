@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen concept model</title>
+<link href="../assets/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: 3D stage on the left, instrument panel (transport, map, parts) on the right; one column on phones. */
+  --bg:#edf0f2; --panel:#fafbfb; --stage:#dfe5e9; --ink:#11181d; --ink-2:#47525c; --muted:#77828c; --line:#d3d9de;
+  --accent:#1c3346; --on-accent:#ffffff;
+  /* Passive bodies are neutral; hue marks the active subsystems; blue and red are reserved for stiffness. */
+  --c-pipe:#eef1f3; --c-foam:#59626b; --c-cover:#9aa3ab; --c-plug:#7c858e;
+  --c-struct:#5a6673; --c-base:#c3cad0;
+  --c-act:#eda100; --c-sense:#1baf7a;
+  --c-hard:#e34948; --c-soft:#2a78d6; --c-mid:#f0efec;
+  --font-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1216; --panel:#151c22; --stage:#090d10; --ink:#e7edf1; --ink-2:#b2bdc6; --muted:#7c8791; --line:#26313a;
+    --accent:#d5e2ee; --on-accent:#0d1216;
+    --c-pipe:#77818b; --c-foam:#2e363d; --c-cover:#5a656f; --c-plug:#46505a;
+    --c-struct:#8d98a5; --c-base:#222b33;
+    --c-act:#c98500; --c-sense:#199e70;
+    --c-hard:#e34948; --c-soft:#3987e5; --c-mid:#383835;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1216; --panel:#151c22; --stage:#090d10; --ink:#e7edf1; --ink-2:#b2bdc6; --muted:#7c8791; --line:#26313a;
+  --accent:#d5e2ee; --on-accent:#0d1216;
+  --c-pipe:#77818b; --c-foam:#2e363d; --c-cover:#5a656f; --c-plug:#46505a;
+  --c-struct:#8d98a5; --c-base:#222b33;
+  --c-act:#c98500; --c-sense:#199e70;
+  --c-hard:#e34948; --c-soft:#3987e5; --c-mid:#383835;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:26px;line-height:1.1}
+h2{font-size:18px}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px;justify-content:space-between}
+.sub{color:var(--ink-2);font-size:14px;max-width:62ch}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--ink-2);background:var(--panel);white-space:nowrap}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.tabs button{border:0;background:transparent;padding:9px 14px;font-weight:600;font-size:14px;color:var(--ink-2)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:940px){
+  .grid{grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);align-items:start}
+  .left{position:sticky;top:12px}
+}
+.left,.right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:12px;overflow:hidden;height:min(58vh,440px)}
+@media (min-width:940px){.stage{height:min(66vh,620px)}}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-140%);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px;font-weight:500;white-space:nowrap;display:none}
+.lab.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);font-weight:600}
+.badge{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:var(--panel);border:1px solid var(--ink-2);color:var(--ink);font-size:12px;font-weight:600;display:none;align-items:center;justify-content:center}
+.hud{position:absolute;left:8px;top:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;line-height:1.35;font-variant-numeric:tabular-nums;max-width:calc(100% - 16px)}
+.hud b{font-weight:600}
+.hud .cap{color:var(--ink-2)}
+.stagebtns{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 11px;font-weight:600;font-size:13.5px;min-height:36px}
+.btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);min-width:84px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ph{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px;color:var(--muted)}
+.ph.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+label.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2);flex:1 1 180px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+select{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 8px;min-height:36px}
+.note{font-size:13px;color:var(--ink-2)}
+.sel{display:flex;gap:10px;align-items:flex-start}
+.sw{flex:0 0 auto;width:14px;height:14px;border-radius:3px;margin-top:3px;border:1px solid rgba(127,127,127,.35)}
+.sel h3{font-size:16px}
+.sel .meta{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.mapwrap{position:relative}
+#map{display:block;width:100%;height:230px;border-radius:6px}
+.legend{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);margin-top:8px}
+.legend .bar{flex:1;height:10px;border-radius:5px;border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.stat .v{font-family:var(--font-display);font-size:20px;font-weight:700;line-height:1.1}
+.stat .k{font-size:12px;color:var(--ink-2)}
+#mapread{min-height:1.45em;margin-top:8px;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--ink-2);font-size:12px}
+.tblwrap{overflow-x:auto}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;border:1px solid rgba(127,127,127,.4)}
+.ok{font-weight:600}
+.plist{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.plist>*{flex:0 0 auto}
+@media (min-width:940px){.plist{max-height:380px;overflow:auto}}
+.grp{font-family:var(--font-display);font-weight:600;font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 2px}
+.prow{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;min-height:40px}
+.prow:hover{border-color:var(--line)}
+.prow[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.prow .nm{font-weight:600;font-size:14px}
+.prow .dm{font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+footer{font-size:12.5px;color:var(--muted);max-width:80ch}
+.hide{display:none!important}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Lump pusher</h1>
+      <p class="sub">Endoluminal palpation mapper for ME 571. Simple solids at real dimensions in millimetres, colour-coded by subsystem.</p>
+    </div>
+    <div class="row">
+      <span class="chip">Concept model, not production CAD</span>
+      <div class="tabs" role="tablist" aria-label="Clip">
+        <button role="tab" id="tab-scan" aria-selected="true">Scan: core build</button>
+        <button role="tab" id="tab-bend" aria-selected="false">Bend: future work</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="left">
+      <div class="stage" id="stage">
+        <canvas id="gl" aria-label="3D model of the probe inside a cutaway pipe. Drag to orbit, pinch or scroll to zoom, tap a part to select it."></canvas>
+        <div class="labels" id="labels"></div>
+        <div class="hud" id="hud"></div>
+        <div class="stagebtns">
+          <button class="btn" id="b-labels" aria-pressed="false">Labels</button>
+          <button class="btn" id="b-head">Head view</button>
+          <button class="btn" id="b-rig">Whole rig</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <button class="btn primary" id="b-play">Pause</button>
+          <button class="btn" id="b-step">Step</button>
+          <button class="btn" id="b-restart">Restart</button>
+          <label class="row" style="gap:6px;font-size:13px;color:var(--ink-2)">Speed
+            <select id="speed">
+              <option value="slow">Slow</option>
+              <option value="normal" selected>Normal</option>
+              <option value="fast">Fast</option>
+            </select>
+          </label>
+        </div>
+        <div class="phases" id="phases"></div>
+        <p class="note" id="speednote" style="margin-top:8px"></p>
+      </div>
+
+      <div class="card" id="explodecard">
+        <label class="fld" for="explode">Exploded view
+          <input type="range" id="explode" min="0" max="100" value="0" step="1">
+        </label>
+        <div class="sel" id="selcard" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card" id="mapcard">
+        <h2>Stiffness map</h2>
+        <p class="note">The pipe wall unrolled, as the web app would draw it. Each cell is one press. Coarse cells come first; fine cells appear only where a coarse reading stands out.</p>
+        <div class="mapwrap" style="margin-top:8px"><canvas id="map" aria-label="Unrolled stiffness map of the pipe wall"></canvas></div>
+        <div class="legend"><span>softer, 1/3 of normal</span><span class="bar" id="lgbar"></span><span>stiffer, 3 times normal</span></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="s-press">0</div><div class="k">presses so far</div></div>
+          <div class="stat"><div class="v">1,440</div><div class="k">presses for a full fine raster</div></div>
+          <div class="stat"><div class="v" id="s-time">0 min</div><div class="k">real scan time at 2 s per press (est.)</div></div>
+        </div>
+        <p class="note" id="mapread">Tap a cell to read it.</p>
+        <label class="row note" style="margin-top:4px"><input type="checkbox" id="truth" checked> Show the true pocket positions</label>
+      </div>
+
+      <div class="card" id="pocketcard">
+        <h2>Pocket check</h2>
+        <p class="note">Per trial the operator enters only what sits in each numbered pocket. The software scores its own readings against that.</p>
+        <div class="tblwrap" style="margin-top:6px">
+          <table>
+            <thead><tr><th>Pocket</th><th>Contents</th><th>Reading</th><th>Result</th></tr></thead>
+            <tbody id="pockets"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card hide" id="bendcard">
+        <h2>Tendon bend, future work</h2>
+        <p class="note" style="margin-top:6px">This clip is not part of the 11-day build. A section slotted on one side curls when a single tendon on that side is pulled. Pulling while pushing walks the head through the elbow. The head carries its own rotate and press axes, so it can still sample after the bend.</p>
+        <p class="note" style="margin-top:8px"><b>Open problems:</b> the rigid shaft stops at the bend entrance, so reach past the bend equals the slotted length; rotation has to be made inside the head; position after the bend is no longer known from step counts alone.</p>
+      </div>
+
+      <div class="card">
+        <h2>Parts</h2>
+        <p class="note">Tap a row or a part in the model. Dimensions marked est. are placeholders until parts are in hand.</p>
+        <div class="plist" id="plist"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Concept model for discussion and as the starting point for CAD. Gears, teeth and brackets are simplified and nothing here is toleranced. Scan shown: 100 mm of wall, coarse grid 15 degrees by 10 mm, fine grid 5 degrees by 5 mm, press capped at 4 mm or 4 N. Stiffness values in the animation are simulated.</footer>
+</div>
+
+<script src="../assets/vendor/three.min.js"></script>
+<script src="../assets/vendor/OrbitControls.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s);};
+var root=document.documentElement;
+function tok(n){return getComputedStyle(root).getPropertyValue(n).trim();}
+if(!window.THREE){ $('#hud').textContent='The 3D library did not load. Check the connection and reload.'; return; }
+
+/* ---------- dimensions, mm ---------- */
+var PIPE_OD=114.3, PIPE_ID=102.3, PIPE_LEN=300, LAYER=6.35;
+var R_PIPE_IN=PIPE_ID/2, R_UNDER_IN=R_PIPE_IN-LAYER, R_BORE=R_UNDER_IN-LAYER;
+var SHAFT_OD=42.2, SHAFT_ID=35.1, SHAFT_LEN=450, HEAD_R=30;
+var D_CONTACT=R_BORE-HEAD_R, PRESS_MAX=4, F_CAP=4, K0=0.5, PINION_R=7.5;
+var X0=50, RINGS=10, DX=10, NTH=24, DTH=15, RASTER=1440;
+var DEG=Math.PI/180, CUT_A0=-25*DEG, CUT_A1=125*DEG;
+var POCKETS=[
+  {n:1,x:65, th:290,type:'hard'},
+  {n:2,x:85, th:215,type:'soft'},
+  {n:3,x:105,th:255,type:'normal'},
+  {n:4,x:125,th:300,type:'hard'},
+  {n:5,x:135,th:190,type:'normal'}
+];
+var TYPE={hard:{label:'PLA puck',token:'--c-hard',want:'stiffer'},soft:{label:'Cotton or empty',token:'--c-soft',want:'softer'},normal:{label:'Foam plug (control)',token:'--c-plug',want:'normal'}};
+
+/* ---------- renderer ---------- */
+var stage=$('#stage'), canvas=$('#gl');
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.localClippingEnabled=true;
+var scene=new THREE.Scene();
+var camera=new THREE.PerspectiveCamera(38,1,5,6000);
+var controls=new THREE.OrbitControls(camera,canvas);
+controls.enableDamping=true; controls.dampingFactor=0.12; controls.minDistance=80; controls.maxDistance=2600;
+var hemi=new THREE.HemisphereLight(0xffffff,0x8a9099,0.82); scene.add(hemi);
+var sun=new THREE.DirectionalLight(0xffffff,0.55); sun.position.set(300,600,500); scene.add(sun);
+var fill=new THREE.DirectionalLight(0xffffff,0.18); fill.position.set(-400,200,-300); scene.add(fill);
+
+/* ---------- materials tied to theme tokens ---------- */
+var themed=[];
+function M(token,opts){
+  var m=new THREE.MeshStandardMaterial(Object.assign({color:tok(token)||'#888',roughness:0.78,metalness:0.02},opts||{}));
+  themed.push({m:m,token:token}); return m;
+}
+var tokRGB={};
+function hexRGB(h){h=h.replace('#','');if(h.length===3)h=h.replace(/(.)/g,'$1$1');return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];}
+function applyTheme(){
+  themed.forEach(function(t){t.m.color.set(tok(t.token)||'#888');});
+  renderer.setClearColor(new THREE.Color(tok('--stage')||'#dde'),1);
+  ['--c-soft','--c-mid','--c-hard'].forEach(function(n){tokRGB[n]=hexRGB(tok(n));});
+  $('#lgbar').style.background='linear-gradient(90deg,'+tok('--c-soft')+','+tok('--c-mid')+','+tok('--c-hard')+')';
+  mapDirty=true;
+}
+
+/* ---------- geometry helpers ---------- */
+// Shapes are drawn with angle measured from +Y toward +Z, then extruded along +X.
+var MX=new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);
+function sectorGeo(rIn,rOut,len,a0,a1,seg){
+  var s=new THREE.Shape(); s.absarc(0,0,rOut,a0,a1,false); s.absarc(0,0,rIn,a1,a0,true); s.closePath();
+  var g=new THREE.ExtrudeGeometry(s,{depth:len,bevelEnabled:false,curveSegments:seg||56}); g.applyMatrix4(MX); return g;
+}
+function tubeGeo(rIn,rOut,len,seg){
+  var s=new THREE.Shape(); s.absarc(0,0,rOut,0,Math.PI*2,false);
+  var h=new THREE.Path(); h.absarc(0,0,rIn,0,Math.PI*2,true); s.holes.push(h);
+  var g=new THREE.ExtrudeGeometry(s,{depth:len,bevelEnabled:false,curveSegments:seg||40}); g.applyMatrix4(MX); g.translate(-len/2,0,0); return g;
+}
+function cylX(r,len,seg){var g=new THREE.CylinderGeometry(r,r,len,seg||28); g.rotateZ(Math.PI/2); return g;}
+function gearGeo(z,m,w,bore){
+  var rp=z*m/2, ro=rp+m, rr=rp-1.25*m, s=new THREE.Shape(), p=Math.PI*2/z, i, j, a, pts;
+  for(i=0;i<z;i++){ a=i*p; pts=[[rr,a],[ro,a+p*0.2],[ro,a+p*0.5],[rr,a+p*0.7]];
+    for(j=0;j<4;j++){ var x=pts[j][0]*Math.cos(pts[j][1]), y=pts[j][0]*Math.sin(pts[j][1]); if(i===0&&j===0) s.moveTo(x,y); else s.lineTo(x,y); } }
+  s.closePath();
+  if(bore){var h=new THREE.Path(); h.absarc(0,0,bore,0,Math.PI*2,true); s.holes.push(h);}
+  var g=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:false,curveSegments:24}); g.applyMatrix4(MX); g.translate(-w/2,0,0); return g;
+}
+function box(w,h,d){return new THREE.BoxGeometry(w,h,d);}
+function mesh(g,m,x,y,z){var o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); return o;}
+function grp(){var g=new THREE.Group(); for(var i=0;i<arguments.length;i++) g.add(arguments[i]); return g;}
+
+/* ---------- parts registry ---------- */
+var parts=[], pickables=[], selected=null;
+var SUBS=[['phantom','Phantom'],['structure','Structure'],['actuation','Actuation'],['sensing','Sensing and electronics']];
+function addPart(o){
+  var wrap=new THREE.Group(); wrap.add(o.obj); o.parent.add(wrap); o.wrap=wrap;
+  o.ex=new THREE.Vector3(o.explode[0],o.explode[1],o.explode[2]);
+  o.obj.updateMatrixWorld(true);
+  var c=new THREE.Box3().setFromObject(o.obj).getCenter(new THREE.Vector3());
+  if(o.anchor) c.set(o.anchor[0],o.anchor[1],o.anchor[2]);
+  o.anchorLocal=o.obj.worldToLocal(c);
+  o.obj.traverse(function(n){ if(n.isMesh){ n.userData.part=o; pickables.push(n); } });
+  parts.push(o); return o;
+}
+
+/* ---------- scan rig ---------- */
+var scanRoot=new THREE.Group(), bendRoot=new THREE.Group(); scene.add(scanRoot); scene.add(bendRoot);
+var carriage=new THREE.Group(); scanRoot.add(carriage);          // moves along X with the probe; local x=0 is the press axis
+var rot=new THREE.Group(); carriage.add(rot);                    // spins with the shaft
+var UX=0, UY=-0.64, UZ=-0.77;                                    // outward direction of the wall that is left standing
+function u(k){return [UX*k,UY*k,UZ*k];}
+
+// Phantom
+addPart({id:'pipe',name:'Phantom pipe',sub:'phantom',token:'--c-pipe',qty:1,dims:'4 in Sch 40 PVC, 114.3 OD x 102.3 ID x 300',note:'Drawn cut away. The real pipe is a full tube.',
+  obj:mesh(sectorGeo(R_PIPE_IN,PIPE_OD/2,PIPE_LEN,CUT_A1,CUT_A0+Math.PI*2,72),M('--c-pipe')),parent:scanRoot,explode:u(95)});
+addPart({id:'under',name:'Liner under-layer',sub:'phantom',token:'--c-foam',qty:1,dims:'Sponge rubber or foam, 6.35 thick, 5 numbered pockets',note:'Pockets are cut through this layer only.',
+  obj:mesh(sectorGeo(R_UNDER_IN,R_PIPE_IN,280,CUT_A1+7*DEG,CUT_A0+Math.PI*2-7*DEG,64),M('--c-foam'),10,0,0),parent:scanRoot,explode:u(62)});
+addPart({id:'cover',name:'Liner cover layer',sub:'phantom',token:'--c-cover',qty:1,dims:'6.35 thick, leaves a 76.9 bore',note:'Keeps the bore flush so the probe reads stiffness, not a bump.',seeThrough:true,
+  obj:mesh(sectorGeo(R_BORE,R_UNDER_IN,280,CUT_A1+14*DEG,CUT_A0+Math.PI*2-14*DEG,64),M('--c-cover',{transparent:true,opacity:0.38,depthWrite:false}),10,0,0),parent:scanRoot,explode:u(28)});
+var pocketMesh={};
+function puckGroup(type,opts){
+  var g=new THREE.Group();
+  POCKETS.forEach(function(p){ if(p.type!==type) return;
+    var r=R_UNDER_IN+LAYER/2, th=p.th*DEG;
+    var m=mesh(new THREE.CylinderGeometry(10,10,LAYER+0.5,32),M(TYPE[type].token,opts),p.x,r*Math.cos(th),r*Math.sin(th)); m.rotation.x=th; g.add(m); pocketMesh[p.n]=m; });
+  return g;
+}
+addPart({id:'hard',name:'Hard pucks',sub:'phantom',token:'--c-hard',qty:2,dims:'PLA, 20 dia x 6.35, in pockets 1 and 4',note:'Stand in for tissue stiffer than normal. Far stiffer than a real tumour relative to the wall.',priority:true,obj:puckGroup('hard'),parent:scanRoot,explode:u(45)});
+addPart({id:'soft',name:'Soft pocket',sub:'phantom',token:'--c-soft',qty:1,dims:'Cotton or empty, 20 dia, in pocket 2',note:'A sensing demonstration. No rectal-cancer analogue was found for a softer region.',priority:true,obj:puckGroup('soft',{transparent:true,opacity:0.7}),parent:scanRoot,explode:u(45)});
+addPart({id:'plug',name:'Foam plugs',sub:'phantom',token:'--c-plug',qty:2,dims:'Cut-out foam put back, pockets 3 and 5',note:'The control: these should read as normal wall.',priority:true,obj:puckGroup('normal'),parent:scanRoot,explode:u(45)});
+addPart({id:'cradle',name:'Pipe cradles',sub:'structure',token:'--c-struct',qty:2,dims:'Printed, 24 x 26 x 120 (est.)',note:'',
+  obj:grp(mesh(box(24,26,120),M('--c-struct'),45,-66,0),mesh(box(24,26,120),M('--c-struct'),255,-66,0)),parent:scanRoot,explode:[0,-70,-75]});
+
+// Static structure and advance axis
+addPart({id:'base',name:'Base board',sub:'structure',token:'--c-base',qty:1,dims:'840 x 200 x 12 (est.)',note:'',
+  obj:mesh(box(840,12,200),M('--c-base'),-90,-85,-15),parent:scanRoot,explode:[0,-125,0]});
+(function(){
+  var g=new THREE.Group(), m=M('--c-struct');
+  g.add(mesh(tubeGeo(SHAFT_OD/2+0.5,46,14),m,-16,0,0)); g.add(mesh(box(14,40,70),m,-16,-59,0));
+  [90,210,330].forEach(function(a){ g.add(mesh(cylX(11,7),M('--c-struct'),-27,32.1*Math.cos(a*DEG),32.1*Math.sin(a*DEG))); });
+  addPart({id:'bushing',name:'Mouth bushing',sub:'structure',token:'--c-struct',qty:1,dims:'Printed ring with three 608 bearings (22 x 7)',note:'Steady rest at the pipe mouth. Cuts the unsupported shaft to the inserted length.',obj:g,parent:scanRoot,explode:[-10,95,0],anchor:[-16,46,0]});
+})();
+addPart({id:'rail',name:'Linear guide',sub:'structure',token:'--c-struct',qty:1,dims:'MGN12 rail 300 long, or a drawer slide',note:'The advance axis only needs about 0.3 mm accuracy.',
+  obj:mesh(box(300,8,12),M('--c-struct'),-270,-75,0),parent:scanRoot,explode:[0,-98,0]});
+var screwMesh=mesh(cylX(4,300,8),M('--c-act',{flatShading:true}),-267,-58,-75);
+addPart({id:'screw',name:'Lead screw',sub:'actuation',token:'--c-act',qty:1,dims:'T8, 8 mm lead, 300 long, with front bearing block',note:'0.0025 mm per microstep (est.).',
+  obj:grp(screwMesh,mesh(box(12,30,30),M('--c-act'),-111,-64,-75)),parent:scanRoot,explode:[0,-60,-70]});
+addPart({id:'xmotor',name:'Advance motor',sub:'actuation',token:'--c-act',qty:1,dims:'NEMA 17, 42.3 x 42.3 x 40, with coupler',note:'From lab stock.',
+  obj:grp(mesh(box(40,42.3,42.3),M('--c-act'),-462,-58,-75),mesh(cylX(9.5,25),M('--c-act'),-429.5,-58,-75)),parent:scanRoot,explode:[-75,-60,-70]});
+addPart({id:'esp',name:'ESP32 and drivers',sub:'sensing',token:'--c-sense',qty:1,dims:'Proto board 70 x 50 with two stepper drivers (est.)',note:'The browser plans the scan over Web Serial; the ESP32 moves and reads.',
+  obj:grp(mesh(box(70,1.6,50),M('--c-sense'),-65,-70,45),mesh(box(20,10,15),M('--c-sense'),-80,-64,45),mesh(box(20,10,15),M('--c-sense'),-52,-64,45)),parent:scanRoot,explode:[0,-55,95]});
+addPart({id:'homes',name:'Home switches',sub:'sensing',token:'--c-sense',qty:2,dims:'One on the advance axis, one on the rotation',note:'Position comes from step counts after homing.',
+  obj:mesh(box(16,8,8),M('--c-sense'),-432,-75,20),parent:scanRoot,explode:[0,-98,35]});
+
+// Carriage (travels with the probe). Local x=0 is the press axis; the shaft's rear end is at x=-480.
+(function(){
+  var m=M('--c-struct'), g=new THREE.Group();
+  g.add(mesh(box(150,8,145),m,-410,-62,-17.5));                    // plate
+  g.add(mesh(box(12,100,100),m,-410,-8,0)); g.add(mesh(box(12,100,100),m,-350,-8,0)); // yoke plates
+  g.add(mesh(box(40,37,42),m,-446,-39.5,50));                       // motor bracket
+  g.add(mesh(box(45.4,10,27),m,-410,-71,0));                        // rail block
+  g.add(mesh(box(24,24,24),m,-440,-58,-75));                        // nut housing
+  addPart({id:'carriage',name:'Carriage and shaft yoke',sub:'structure',token:'--c-struct',qty:1,dims:'Printed plate 150 x 145 x 8 with two yoke plates (est.)',note:'Carries the shaft, the rotation motor and the screw nut.',obj:g,parent:carriage,explode:[0,-62,0],anchor:[-380,-62,40]});
+  var r=new THREE.Group();
+  [-398,-338].forEach(function(x){ [90,210,330].forEach(function(a){ r.add(mesh(cylX(11,7),M('--c-struct'),x,32.1*Math.cos(a*DEG),32.1*Math.sin(a*DEG))); }); });
+  addPart({id:'rollers',name:'Shaft rollers',sub:'structure',token:'--c-struct',qty:6,dims:'608 bearings, 22 OD x 7',note:'Let the PVC shaft turn in the yoke.',obj:r,parent:carriage,explode:[0,85,0],anchor:[-398,34,0]});
+})();
+addPart({id:'rmotor',name:'Rotation motor',sub:'actuation',token:'--c-act',qty:1,dims:'NEMA 17, 42.3 x 42.3 x 40',note:'Turns the whole shaft 0 to 360 degrees, then unwinds. No slip ring.',
+  obj:mesh(box(40,42.3,42.3),M('--c-act'),-446,0,50),parent:carriage,explode:[0,0,95]});
+var rpin=mesh(gearGeo(20,1,8,0),M('--c-act'));
+addPart({id:'rpinion',name:'Rotation pinion',sub:'actuation',token:'--c-act',qty:1,dims:'Printed, 20 teeth, module 1',note:'4:1 with the ring gear: 0.028 degrees per microstep (est.).',
+  obj:grp(rpin),parent:carriage,explode:[0,0,50]});
+rpin.parent.position.set(-472,0,50);
+
+// Rotating group
+addPart({id:'shaft',name:'Probe shaft',sub:'structure',token:'--c-struct',qty:1,dims:'1-1/4 in Sch 40 PVC, 42.2 OD x 35.1 ID x 450',note:'About 0.1 mm tip deflection at 3 N, fully inserted (est.).',seeThrough:true,
+  obj:mesh(tubeGeo(SHAFT_ID/2,SHAFT_OD/2,SHAFT_LEN),M('--c-struct',{transparent:true,opacity:0.5,depthWrite:false}),-255,0,0),parent:rot,explode:[-75,0,0],anchor:[-160,21,0]});
+addPart({id:'ring',name:'Ring gear',sub:'actuation',token:'--c-act',qty:1,dims:'Printed, 80 teeth, module 1, clamps on the shaft',note:'',
+  obj:mesh(gearGeo(80,1,8,SHAFT_OD/2),M('--c-act'),-472,0,0),parent:rot,explode:[-125,0,0],anchor:[-472,41,0]});
+addPart({id:'hplug',name:'Head plug',sub:'structure',token:'--c-struct',qty:1,dims:'Printed, 34.8 dia x 25',note:'Sits in the shaft end and holds the fixed end of the load cell.',priority:true,
+  obj:mesh(cylX(17.4,25),M('--c-struct'),-42.5,0,0),parent:rot,explode:[-38,0,0]});
+addPart({id:'cell',name:'Load cell',sub:'sensing',token:'--c-sense',qty:1,dims:'5 kg bar, 80 x 12.7 x 12.7',note:'Lies along the pipe axis. The whole press module hangs on its free end, so rack friction stays out of the reading.',priority:true,
+  obj:mesh(box(80,12.7,12.7),M('--c-sense'),-50,-9,0),parent:rot,explode:[-12,-48,0]});
+addPart({id:'hx',name:'HX711 amplifier',sub:'sensing',token:'--c-sense',qty:1,dims:'Board 34 x 21, set to 80 samples per second',note:'Rides inside the shaft, close to the cell.',priority:true,
+  obj:mesh(box(34,1.6,21),M('--c-sense'),-150,8,0),parent:rot,explode:[-75,50,0]});
+addPart({id:'frame',name:'Press module frame',sub:'structure',token:'--c-struct',qty:1,dims:'Printed slab 50 x 34 x 5 with a rack guide (est.)',note:'Bolts to the free end of the load cell and floats clear of the shaft.',
+  obj:grp(mesh(box(50,5,34),M('--c-struct'),-3,-18.5,3),mesh(box(12,30,5),M('--c-struct'),0,-1,-5.5)),parent:rot,explode:[32,-34,0]});
+var rack=new THREE.Group();
+(function(){
+  var m=M('--c-act'); rack.add(mesh(box(6,37,6),m,0,6.5,0)); rack.add(mesh(new THREE.SphereGeometry(5,24,16),m,0,25,0));
+  for(var i=0;i<10;i++) rack.add(mesh(box(6,1.5,1.4),m,0,-10+i*3.14,3.6));
+})();
+addPart({id:'rack',name:'Rack and tip',sub:'actuation',token:'--c-act',qty:1,dims:'Printed, 6 x 6 x 37 with a 10 mm dome tip',note:'19.6 mm of stroke available, 17 needed (est.).',obj:grp(rack),parent:rot,explode:[62,58,0],anchor:[0,30,0]});
+var pin=mesh(gearGeo(15,1,6,0),M('--c-act'));
+addPart({id:'pinion',name:'Pinion',sub:'actuation',token:'--c-act',qty:1,dims:'Printed, 15 teeth, module 1, pitch dia 15',note:'0.13 mm of tip travel per servo degree (est.).',obj:grp(pin),parent:rot,explode:[62,0,34]});
+pin.parent.position.set(0,4,10.5);
+addPart({id:'servo',name:'Press servo',sub:'actuation',token:'--c-act',qty:1,dims:'SG90, body 22.7 x 22.2 x 11.8',note:'A 3 to 5 N press is 13 to 21 percent of its stall force at the rack (est.).',
+  obj:grp(mesh(box(22.7,22.2,11.8),M('--c-act'),15.35,-1,10.5),mesh(cylX(2.5,4),M('--c-act'),2,4,10.5)),parent:rot,explode:[108,0,22]});
+addPart({id:'enc',name:'AS5600 encoder',sub:'sensing',token:'--c-sense',qty:1,dims:'Board 23 x 23, magnet on the pinion axle',note:'Reads the real pinion angle: about 0.012 mm of depth per count (est.).',
+  obj:grp(mesh(box(1.6,23,23),M('--c-sense'),-7,4,10.5),mesh(cylX(3,2.5),M('--c-sense'),-4.5,4,10.5)),parent:rot,explode:[26,0,58]});
+(function(){ // head envelope guide, not a part
+  var g=new THREE.TorusGeometry(HEAD_R,0.35,6,72); g.rotateY(Math.PI/2);
+  rot.add(new THREE.Mesh(g,M('--muted',{transparent:true,opacity:0.6})));
+})();
+
+/* ---------- bend clip (future work) ---------- */
+var B={S1:150,RB:150}; B.ARC=B.RB*Math.PI/2; B.S2=B.S1+B.ARC; B.NV=16; B.PITCH=16; B.HEAD=50;
+function pose(s){
+  if(s<=B.S1) return {x:s,z:0,phi:0};
+  if(s<=B.S2){var p=(s-B.S1)/B.RB; return {x:B.S1+B.RB*Math.sin(p),z:B.RB*(1-Math.cos(p)),phi:p};}
+  return {x:B.S1+B.RB,z:B.RB+(s-B.S2),phi:Math.PI/2};
+}
+var bend={head:new THREE.Group(),rack:new THREE.Group(),vert:[],ten:[],shaft:null};
+(function(){
+  var clip=[new THREE.Plane(new THREE.Vector3(0,-1,0),0)];
+  function shell(r,token){
+    var m=M(token,{side:THREE.DoubleSide,clippingPlanes:clip});
+    var a=new THREE.CylinderGeometry(r,r,B.S1,56,1,true); a.rotateZ(Math.PI/2); bendRoot.add(mesh(a,m,B.S1/2,0,0));
+    var t=new THREE.TorusGeometry(B.RB,r,28,56,Math.PI/2);
+    t.applyMatrix4(new THREE.Matrix4().set(0,1,0,0, 0,0,-1,0, -1,0,0,0, 0,0,0,1)); bendRoot.add(mesh(t,m,B.S1,0,B.RB));
+    var c=new THREE.CylinderGeometry(r,r,160,56,1,true); c.rotateX(Math.PI/2); bendRoot.add(mesh(c,m,B.S1+B.RB,0,B.RB+80));
+  }
+  shell(PIPE_OD/2,'--c-pipe'); shell(R_BORE,'--c-foam');
+  bendRoot.add(mesh(new THREE.CylinderGeometry(10,10,6,32),M('--c-hard'),B.S1+B.RB,-(R_BORE-2),B.RB+25));
+  bend.shaft=mesh(cylX(SHAFT_OD/2,300),M('--c-struct')); bendRoot.add(bend.shaft);
+  for(var i=0;i<B.NV;i++){ var v=mesh(cylX(SHAFT_OD/2,10),M('--c-struct')); bend.vert.push(v); bendRoot.add(v); }
+  var tg=cylX(1.3,1,8);
+  for(var j=0;j<B.NV+1;j++){ var s=mesh(tg,M('--c-act')); bend.ten.push(s); bendRoot.add(s); }
+  bend.head.add(mesh(cylX(HEAD_R,B.HEAD),M('--c-struct')));
+  var rm=M('--c-act'); bend.rack.add(mesh(box(6,22,6),rm,0,19,0)); bend.rack.add(mesh(new THREE.SphereGeometry(5,20,14),rm,0,30,0));
+  bend.head.add(bend.rack); bend.head.rotation.order='YXZ'; bendRoot.add(bend.head);
+  bendRoot.visible=false;
+})();
+var bendState={phase:0,t:0,s:110,roll:0,d:0,hold:0};
+var BPH=[{n:'Advance to the bend',d:2.0},{n:'Pull the tendon: the tip curls',d:2.6},{n:'Push and curl to walk through',d:5.0},{n:'Rotate and press past the bend',d:3.4}];
+function ease(t){return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function applyBend(){
+  var st=bendState, e=ease(st.t), end=B.S2+50;
+  if(st.phase===0){st.s=lerp(110,B.S1,e);st.roll=0;st.d=0;}
+  else if(st.phase===1){st.s=lerp(B.S1,215,e);}
+  else if(st.phase===2){st.s=lerp(215,end,e);}
+  else { st.s=end; var a=Math.min(1,st.t/0.35), b=Math.max(0,Math.min(1,(st.t-0.35)/0.3)), c=Math.max(0,Math.min(1,(st.t-0.8)/0.2));
+    st.roll=Math.PI*ease(a); st.d=(D_CONTACT+3)*ease(b)*(1-ease(c)); }
+  var hp=pose(st.s-B.HEAD/2); bend.head.position.set(hp.x,0,hp.z); bend.head.rotation.set(st.roll,-hp.phi,0); bend.rack.position.y=st.d;
+  var i,p,front=st.s-B.HEAD;
+  for(i=0;i<B.NV;i++){ p=pose(front-B.PITCH/2-B.PITCH*i); bend.vert[i].position.set(p.x,0,p.z); bend.vert[i].rotation.y=-p.phi; }
+  var sf=front-B.PITCH*B.NV; bend.shaft.position.set(sf-150,0,0);
+  var pts=[]; for(i=0;i<=B.NV+1;i++){ p=pose(front-B.PITCH*i); pts.push(new THREE.Vector3(p.x-Math.sin(p.phi)*23,0,p.z+Math.cos(p.phi)*23)); }
+  var X=new THREE.Vector3(1,0,0), dir=new THREE.Vector3();
+  for(i=0;i<=B.NV;i++){ var seg=bend.ten[i]; dir.subVectors(pts[i],pts[i+1]); var L=dir.length(); seg.position.addVectors(pts[i],pts[i+1]).multiplyScalar(0.5); seg.scale.set(L,1,1); seg.quaternion.setFromUnitVectors(X,dir.normalize()); }
+  var ang=pose(front).phi-pose(sf).phi;
+  bendState.pull=23*ang; bendState.ang=ang/DEG;
+}
+
+/* ---------- scan engine ---------- */
+var PH={advance:0.6,rotate:0.25,extend:0.2,press:1.2,retract:0.2};
+var PHN=[['advance','Advance'],['rotate','Rotate'],['extend','Extend'],['press','Press and read'],['retract','Retract']];
+var scan={}, mapDirty=true;
+function hash(x,th){var v=Math.sin(x*12.9898+th*78.233)*43758.5453; return v-Math.floor(v);}
+function overlap(d,r1,r2){
+  if(d>=r1+r2) return 0; if(d<=Math.abs(r2-r1)) return 1;
+  var a1=r1*r1*Math.acos((d*d+r1*r1-r2*r2)/(2*d*r1)), a2=r2*r2*Math.acos((d*d+r2*r2-r1*r1)/(2*d*r2));
+  var a3=0.5*Math.sqrt((-d+r1+r2)*(d+r1-r2)*(d-r1+r2)*(d+r1+r2));
+  return (a1+a2-a3)/(Math.PI*r1*r1);
+}
+function wallDist(x,th,p){var dth=Math.abs(th-p.th); if(dth>180) dth=360-dth; return Math.hypot(x-p.x,44*dth*DEG);}
+function trueK(x,th){
+  var k=K0; POCKETS.forEach(function(p){ var f=overlap(wallDist(x,th,p),5,10); if(f>0){ var r=p.type==='hard'?3.2:(p.type==='soft'?0.4:1.05); k*=1+(r-1)*f; } });
+  return k*(1+(hash(x,th)-0.5)*0.05);
+}
+function coarseList(){var a=[],r,j; for(r=0;r<RINGS;r++) for(j=0;j<NTH;j++) a.push({x:X0+r*DX,th:j*DTH,kind:'coarse'}); return a;}
+function median(v){var s=v.slice().sort(function(a,b){return a-b;}); return s.length?s[Math.floor(s.length/2)]:K0;}
+function refineList(){
+  var med=median(scan.meas.map(function(m){return m.k;})), seen={}, out=[];
+  scan.meas.forEach(function(m){seen[m.x+'|'+m.th]=1;});
+  scan.meas.forEach(function(m){
+    if(Math.abs(Math.log(m.k/med))<Math.log(1.25)) return;
+    [-5,0,5].forEach(function(dx){ [-10,-5,0,5,10].forEach(function(dt){
+      var x=m.x+dx, th=((m.th+dt)%360+360)%360, key=x+'|'+th;
+      if(x<X0-5||x>X0+(RINGS-1)*DX+5||seen[key]) return; seen[key]=1; out.push({x:x,th:th,kind:'fine'}); }); });
+  });
+  out.sort(function(a,b){return a.x-b.x||a.th-b.th;});
+  return out;
+}
+function record(s,k,depth){ scan.meas.push({x:s.x,th:s.th,k:k,F:k*depth,depth:depth,kind:s.kind}); mapDirty=true; }
+function resetScan(prefill){
+  scan={samples:coarseList(),i:0,phase:'advance',t:0,dur:0,xh:X0,th:0,d:0,meas:[],stage:'coarse',done:false,hold:0,curF:0,curDepth:0,k:K0,depth:0};
+  for(var i=0;i<prefill;i++){ var s=scan.samples[i], k=trueK(s.x,s.th); record(s,k,Math.min(PRESS_MAX,F_CAP/k)); scan.xh=s.x; scan.th=s.th; }
+  scan.i=prefill; beginSample();
+}
+function beginSample(){
+  var s=scan.samples[scan.i]; scan.cur=s; scan.k=trueK(s.x,s.th); scan.depth=Math.min(PRESS_MAX,F_CAP/scan.k); setPhase('advance'); mapDirty=true;
+}
+function setPhase(p){
+  var s=scan.cur; scan.phase=p; scan.t=0;
+  if(p==='advance'){scan.a=scan.xh; scan.b=s.x; scan.dur=(scan.a===scan.b)?0:PH.advance;}
+  else if(p==='rotate'){scan.a=scan.th; scan.b=s.th; scan.dur=(scan.a===scan.b)?0:Math.max(PH.rotate,Math.abs(scan.b-scan.a)/360);}
+  else if(p==='extend'){scan.dur=PH.extend;}
+  else if(p==='press'){scan.dur=PH.press;}
+  else {scan.dur=PH.retract;}
+}
+function applyScan(){
+  var e=ease(scan.t);
+  if(scan.phase==='advance') scan.xh=lerp(scan.a,scan.b,e);
+  else if(scan.phase==='rotate') scan.th=lerp(scan.a,scan.b,e);
+  else if(scan.phase==='extend'){scan.d=D_CONTACT*e; scan.curDepth=0; scan.curF=0;}
+  else if(scan.phase==='press'){scan.curDepth=scan.depth*scan.t; scan.d=D_CONTACT+scan.curDepth; scan.curF=scan.k*scan.curDepth;}
+  else {scan.d=(D_CONTACT+scan.depth)*(1-e); scan.curF=0; scan.curDepth=0;}
+}
+function nextPhase(){
+  var order=['advance','rotate','extend','press','retract'], n=order.indexOf(scan.phase);
+  if(scan.phase==='press') record(scan.cur,scan.k,scan.depth);
+  if(n<4){ setPhase(order[n+1]); return; }
+  scan.i++;
+  if(scan.i>=scan.samples.length){
+    if(scan.stage==='coarse'){ var f=refineList(); scan.stage='fine'; if(f.length){ scan.samples=scan.samples.concat(f); beginSample(); return; } }
+    scan.done=true; scan.hold=0; mapDirty=true; return;
+  }
+  beginSample();
+}
+var playing=true, stepping=false, mode='scan';
+function tickScan(dt){
+  var guard=0;
+  while(dt>0 && guard++<400){
+    if(scan.done) return;
+    var real=scan.dur>0, rem=(1-scan.t)*scan.dur;
+    if(!real || dt>=rem){ dt-=real?rem:0; scan.t=1; applyScan(); nextPhase(); if(stepping&&real){stepping=false; return;} }
+    else { scan.t+=dt/scan.dur; dt=0; applyScan(); }
+  }
+}
+function tickBend(dt){
+  var st=bendState;
+  if(st.phase>3){ st.hold+=dt; if(st.hold>1.2){st.phase=0;st.t=0;st.hold=0;} return; }
+  st.t+=dt/BPH[st.phase].d;
+  if(st.t>=1){ st.t=1; applyBend(); st.phase++; st.t=0; if(stepping){stepping=false;} if(st.phase>3){st.hold=0;} return; }
+  applyBend();
+}
+
+/* ---------- pose the scan rig ---------- */
+function poseScan(){
+  carriage.position.x=scan.xh; rot.rotation.x=scan.th*DEG; rack.position.y=scan.d;
+  pin.rotation.x=-scan.d/PINION_R; rpin.rotation.x=-4*scan.th*DEG; screwMesh.rotation.x=scan.xh/8*Math.PI*2;
+}
+function setExplode(t){ parts.forEach(function(p){ p.wrap.position.copy(p.ex).multiplyScalar(t); }); }
+
+/* ---------- labels and selection ---------- */
+var labelBox=$('#labels'), labelsOn=false, explodeT=0;
+parts.forEach(function(p){ var d=document.createElement('div'); d.className='lab'; d.textContent=p.name; labelBox.appendChild(d); p.label=d; });
+var badges=POCKETS.map(function(p){ var d=document.createElement('div'); d.className='badge'; d.textContent=String(p.n); labelBox.appendChild(d); return {el:d,p:p}; });
+var v3=new THREE.Vector3();
+function project(v){ v.project(camera); return {x:(v.x*0.5+0.5)*stage.clientWidth,y:(-v.y*0.5+0.5)*stage.clientHeight,ok:v.z<1&&v.z>-1}; }
+function updateLabels(){
+  var showAll=(labelsOn||explodeT>0.35)&&mode==='scan', placed=[], W=stage.clientWidth, H=stage.clientHeight;
+  badges.forEach(function(b){
+    if(mode!=='scan'){b.el.style.display='none';return;}
+    var m=pocketMesh[b.p.n], s=project(m.getWorldPosition(v3));
+    if(!s.ok||s.x<8||s.x>W-8||s.y<8||s.y>H-8){b.el.style.display='none';return;}
+    b.el.style.display='flex'; b.el.style.transform='translate('+(s.x-10).toFixed(1)+'px,'+(s.y-10).toFixed(1)+'px)';
+    placed.push({l:s.x-12,r:s.x+12,t:s.y-12,b:s.y+12});
+  });
+  var order=parts.slice().sort(function(a,b){return (b===selected)-(a===selected);});
+  order.forEach(function(p){
+    var want=mode==='scan'&&(p===selected||showAll), el=p.label;
+    if(!want){el.style.display='none';return;}
+    var s=project(p.obj.localToWorld(v3.copy(p.anchorLocal)));
+    if(!s.ok||s.x<10||s.x>W-10||s.y<26||s.y>H-6){el.style.display='none';return;}
+    var w=p.name.length*6.8+16, r={l:s.x-w/2-4,r:s.x+w/2+4,t:s.y-38,b:s.y-8};
+    var hit=placed.some(function(q){return !(r.r<q.l||r.l>q.r||r.b<q.t||r.t>q.b);});
+    if(hit&&p!==selected){el.style.display='none';return;}
+    placed.push(r); el.style.display='block'; el.className='lab'+(p===selected?' sel':''); el.style.transform='translate('+(s.x-w/2).toFixed(1)+'px,'+(s.y-34).toFixed(1)+'px)';
+  });
+}
+function subLabel(id){for(var i=0;i<SUBS.length;i++) if(SUBS[i][0]===id) return SUBS[i][1]; return id;}
+function select(p,fromList){
+  if(selected) selected.obj.traverse(function(n){ if(n.isMesh){n.material.emissive.set(0x000000);} });
+  selected=(p===selected)?null:p;
+  if(selected) selected.obj.traverse(function(n){ if(n.isMesh){n.material.emissive.set(tok('--accent')); n.material.emissiveIntensity=0.55;} });
+  var card=$('#selcard'); card.textContent='';
+  if(selected){
+    var sw=document.createElement('span'); sw.className='sw'; sw.style.background=tok(selected.token);
+    var box=document.createElement('div'), h=document.createElement('h3'), m=document.createElement('div'), n=document.createElement('p');
+    h.textContent=selected.name; m.className='meta'; m.textContent=subLabel(selected.sub)+' · qty '+selected.qty+' · '+selected.dims; n.className='note'; n.textContent=selected.note;
+    box.appendChild(h); box.appendChild(m); if(selected.note) box.appendChild(n); card.appendChild(sw); card.appendChild(box);
+  } else { var q=document.createElement('p'); q.className='note'; q.textContent='Tap a part in the model, or a row in the parts list, to see what it is.'; card.appendChild(q); }
+  parts.forEach(function(x){ x.row.setAttribute('aria-pressed',x===selected?'true':'false'); });
+  if(selected&&!fromList){ var list=$('#plist'); list.scrollTop=selected.row.offsetTop-list.offsetTop-40; }
+}
+(function buildList(){
+  var list=$('#plist');
+  SUBS.forEach(function(s){
+    var h=document.createElement('div'); h.className='grp'; h.textContent=s[1]; list.appendChild(h);
+    parts.filter(function(p){return p.sub===s[0];}).forEach(function(p){
+      var b=document.createElement('button'); b.className='prow'; b.type='button'; b.setAttribute('aria-pressed','false');
+      var sw=document.createElement('span'); sw.className='sw'; sw.style.background='var('+p.token+')';
+      var d=document.createElement('span'), n=document.createElement('div'), m=document.createElement('div');
+      n.className='nm'; n.textContent=p.name+(p.qty>1?' ×'+p.qty:''); m.className='dm'; m.textContent=p.dims; d.appendChild(n); d.appendChild(m);
+      b.appendChild(sw); b.appendChild(d); b.addEventListener('click',function(){select(p,true);}); list.appendChild(b); p.row=b;
+    });
+  });
+})();
+var ray=new THREE.Raycaster(), down=null;
+canvas.addEventListener('pointerdown',function(e){down={x:e.clientX,y:e.clientY,t:performance.now()};});
+canvas.addEventListener('pointerup',function(e){
+  if(!down||mode!=='scan') return; var moved=Math.hypot(e.clientX-down.x,e.clientY-down.y), dt=performance.now()-down.t; down=null;
+  if(moved>7||dt>450) return;
+  var r=canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
+  var hits=ray.intersectObjects(pickables,false), fb=null, pick=null;
+  for(var i=0;i<hits.length;i++){ var p=hits[i].object.userData.part; if(!p) continue;
+    if(p.seeThrough){ if(!fb) fb=p; continue; }
+    pick=(p.priority||!fb)?p:fb; break; }
+  if(!pick) pick=fb; if(pick) select(pick,false);
+});
+
+/* ---------- stiffness map ---------- */
+var mapC=$('#map'), mctx=mapC.getContext('2d'), mapGeom=null, showTruth=true;
+function stiffRGB(k){
+  var v=Math.max(-1,Math.min(1,Math.log(k/K0)/Math.log(3))), a=tokRGB['--c-mid'], b=tokRGB[v<0?'--c-soft':'--c-hard'], t=Math.pow(Math.abs(v),0.75);
+  return 'rgb('+Math.round(lerp(a[0],b[0],t))+','+Math.round(lerp(a[1],b[1],t))+','+Math.round(lerp(a[2],b[2],t))+')';
+}
+function drawMap(){
+  var dpr=Math.min(window.devicePixelRatio||1,2), W=mapC.clientWidth, H=mapC.clientHeight;
+  if(mapC.width!==Math.round(W*dpr)){mapC.width=Math.round(W*dpr); mapC.height=Math.round(H*dpr);}
+  var c=mctx; c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  var L=40,R=8,T=8,Bm=30, pw=W-L-R, ph=H-T-Bm, x0=X0-DX/2, x1=X0+(RINGS-1)*DX+DX/2;
+  function px(x){return L+(x-x0)/(x1-x0)*pw;} function py(th){return T+ph-(th/360)*ph;}
+  mapGeom={L:L,T:T,pw:pw,ph:ph,x0:x0,x1:x1};
+  var ink=tok('--ink'), ink2=tok('--ink-2'), line=tok('--line');
+  c.fillStyle=tok('--panel'); c.fillRect(L,T,pw,ph);
+  c.strokeStyle=line; c.lineWidth=1; c.font='11px '+(tok('--font-body')||'sans-serif'); c.fillStyle=ink2; c.textBaseline='middle';
+  [0,90,180,270,360].forEach(function(a){ var y=Math.round(py(a))+0.5; c.beginPath(); c.moveTo(L,y); c.lineTo(L+pw,y); c.stroke(); c.textAlign='right'; c.fillText(a+'°',L-5,y); });
+  c.textAlign='center'; c.textBaseline='top';
+  [50,75,100,125].forEach(function(x){ var X=Math.round(px(x))+0.5; c.beginPath(); c.moveTo(X,T); c.lineTo(X,T+ph); c.stroke(); c.fillText(String(x),X,T+ph+4); });
+  c.fillText('distance into the pipe, mm',L+pw/2,T+ph+16);
+  function cell(m,w,h){ var X=px(m.x-w/2), Y=py(m.th+h/2), cw=px(m.x+w/2)-X, ch=py(m.th-h/2)-Y; c.fillStyle=stiffRGB(m.k); c.fillRect(X+0.5,Y+0.5,cw-1,ch-1); }
+  c.save(); c.beginPath(); c.rect(L,T,pw,ph); c.clip();
+  scan.meas.forEach(function(m){ if(m.kind==='coarse'){ cell(m,DX,DTH); if(m.th===0) cell({x:m.x,th:360,k:m.k},DX,DTH); } });
+  scan.meas.forEach(function(m){ if(m.kind==='fine') cell(m,5,5); });
+  if(showTruth){ c.lineWidth=1.5; POCKETS.forEach(function(p){ c.strokeStyle=ink; c.setLineDash(p.type==='normal'?[3,3]:[]); c.beginPath(); c.ellipse(px(p.x),py(p.th),px(p.x+10)-px(p.x),py(p.th-13)-py(p.th),0,0,Math.PI*2); c.stroke();
+      c.setLineDash([]); c.fillStyle=ink; c.textAlign='center'; c.textBaseline='middle'; c.font='600 11px '+(tok('--font-body')||'sans-serif'); c.fillText(String(p.n),px(p.x),py(p.th)); }); }
+  if(mode==='scan'&&!scan.done&&scan.cur){ c.strokeStyle=ink; c.lineWidth=2; c.beginPath(); c.arc(px(scan.cur.x),py(scan.cur.th),5,0,Math.PI*2); c.stroke(); }
+  c.restore(); c.strokeStyle=line; c.lineWidth=1; c.strokeRect(L+0.5,T+0.5,pw-1,ph-1);
+  var n=scan.meas.length; $('#s-press').textContent=String(n); $('#s-time').textContent=(n*2/60).toFixed(1)+' min';
+  drawPockets(); mapDirty=false;
+}
+function drawPockets(){
+  var body=$('#pockets'); body.textContent='';
+  var med=median(scan.meas.filter(function(m){return m.kind==='coarse';}).map(function(m){return m.k;}));
+  POCKETS.forEach(function(p){
+    var near=scan.meas.filter(function(m){return wallDist(m.x,m.th,p)<=9;}), tr=document.createElement('tr'), cells=[], read='not reached yet', res='pending';
+    if(near.length){ var hi=Math.max.apply(null,near.map(function(m){return m.k;}))/med, lo=Math.min.apply(null,near.map(function(m){return m.k;}))/med;
+      var cls=hi>=1.5?'stiffer':(lo<=0.7?'softer':'normal'), val=cls==='stiffer'?hi:(cls==='softer'?lo:(hi+lo)/2);
+      read=val.toFixed(2)+' × normal, '+cls; res=cls===TYPE[p.type].want?'match':'mismatch'; }
+    var td0=document.createElement('td'); td0.textContent=String(p.n);
+    var td1=document.createElement('td'), dot=document.createElement('span'); dot.className='dot'; dot.style.background='var('+TYPE[p.type].token+')'; td1.appendChild(dot); td1.appendChild(document.createTextNode(TYPE[p.type].label));
+    var td2=document.createElement('td'); td2.textContent=read;
+    var td3=document.createElement('td'); td3.textContent=res==='match'?'✓ match':(res==='mismatch'?'✕ mismatch':'pending'); if(res!=='pending') td3.className='ok';
+    [td0,td1,td2,td3].forEach(function(t){tr.appendChild(t);}); body.appendChild(tr);
+  });
+}
+function mapPick(e){
+  if(!mapGeom) return; var r=mapC.getBoundingClientRect(), g=mapGeom, x=g.x0+((e.clientX-r.left-g.L)/g.pw)*(g.x1-g.x0), th=(1-(e.clientY-r.top-g.T)/g.ph)*360, best=null, bd=1e9;
+  scan.meas.forEach(function(m){ var w=m.kind==='fine'?2.5:DX/2, h=m.kind==='fine'?2.5:DTH/2, dx=Math.abs(m.x-x), dt=Math.abs(m.th-th); if(dt>180) dt=360-dt;
+    if(dx<=w&&dt<=h){ var d=dx/w+dt/h+(m.kind==='fine'?-1:0); if(d<bd){bd=d;best=m;} } });
+  var out=$('#mapread');
+  if(!best){ out.textContent='No press at that spot yet.'; return; }
+  var rel=best.k/K0; out.textContent=best.x+' mm in, '+best.th+'°: '+best.k.toFixed(2)+' N/mm ('+rel.toFixed(2)+' × normal), '+best.F.toFixed(1)+' N at '+best.depth.toFixed(1)+' mm, '+best.kind+' press.';
+}
+mapC.addEventListener('click',mapPick);
+mapC.addEventListener('pointermove',function(e){ if(e.pointerType==='mouse') mapPick(e); });
+$('#truth').addEventListener('change',function(e){showTruth=e.target.checked; mapDirty=true;});
+
+/* ---------- HUD, transport, modes ---------- */
+var phaseBox=$('#phases'), phaseEls=[];
+function buildPhases(){
+  phaseBox.textContent=''; phaseEls=[];
+  var list=mode==='scan'?PHN.map(function(p){return p[1];}):BPH.map(function(p){return p.n;});
+  list.forEach(function(n){ var s=document.createElement('span'); s.className='ph'; s.textContent=n; phaseBox.appendChild(s); phaseEls.push(s); });
+}
+function updateHud(){
+  var hud=$('#hud'), idx, a, b;
+  if(mode==='scan'){
+    idx=['advance','rotate','extend','press','retract'].indexOf(scan.phase);
+    if(scan.done){ a='Scan complete: '+scan.meas.length+' presses, '+(RASTER/scan.meas.length).toFixed(1)+' times fewer than a full raster'; b='Restarting shortly'; idx=-1; }
+    else { a=(scan.stage==='coarse'?'Coarse pass':'Refining')+' · '+scan.xh.toFixed(0)+' mm in · '+scan.th.toFixed(0)+'°'; b='Depth '+scan.curDepth.toFixed(1)+' mm · '+scan.curF.toFixed(1)+' N'+(scan.phase==='press'||scan.phase==='retract'?' · '+scan.k.toFixed(2)+' N/mm':''); }
+  } else {
+    idx=Math.min(bendState.phase,3); a='Tendon pulled '+(bendState.pull||0).toFixed(0)+' mm · section bent '+(bendState.ang||0).toFixed(0)+'°'; b='Future work, not in the core build';
+  }
+  hud.textContent=''; var l1=document.createElement('div'), bold=document.createElement('b'), l2=document.createElement('div'); bold.textContent=a; l1.appendChild(bold); l2.className='cap'; l2.textContent=b; hud.appendChild(l1); hud.appendChild(l2);
+  phaseEls.forEach(function(el,i){ el.className='ph'+(i===idx?' on':''); });
+}
+var VIEWS={head:{p:[330,190,300],t:[110,-8,0]},rig:{p:[40,430,900],t:[-110,-30,0]},bend:{p:[30,380,400],t:[190,-25,115]}};
+function setView(n){
+  var v=VIEWS[n], asp=stage.clientWidth/Math.max(1,stage.clientHeight), k=Math.max(1,1.45/asp);
+  camera.position.set(v.t[0]+(v.p[0]-v.t[0])*k,v.t[1]+(v.p[1]-v.t[1])*k,v.t[2]+(v.p[2]-v.t[2])*k); controls.target.set(v.t[0],v.t[1],v.t[2]); controls.update();
+}
+function speedScale(){ var v=$('#speed').value; return mode==='scan'?(v==='slow'?1:(v==='fast'?32:8)):(v==='slow'?0.5:(v==='fast'?2:1)); }
+function speedNote(){
+  var v=$('#speed').value;
+  $('#speednote').textContent=mode==='scan'?(v==='slow'?'Slow is real time: about 2 s per press.':(v==='fast'?'Fast is 32 times real time.':'Normal is 8 times real time. A real press takes about 2 s.')):'Step runs one stage of the bend at a time.';
+}
+function setMode(m,writeHash){
+  mode=m; scanRoot.visible=m==='scan'; bendRoot.visible=m==='bend';
+  $('#tab-scan').setAttribute('aria-selected',m==='scan'?'true':'false'); $('#tab-bend').setAttribute('aria-selected',m==='bend'?'true':'false');
+  ['#mapcard','#pocketcard','#explodecard','#b-head','#b-rig','#b-labels'].forEach(function(s){ $(s).classList.toggle('hide',m!=='scan'); });
+  $('#bendcard').classList.toggle('hide',m!=='bend');
+  if(m==='bend'){ if(selected) select(selected,true); bendState.phase=0; bendState.t=0; applyBend(); setView('bend'); } else { setView('head'); mapDirty=true; }
+  stepping=false; buildPhases(); speedNote(); updateHud();
+  if(writeHash){ try{ if(location.hash!=='#'+m) location.hash=m; }catch(e){} }
+}
+function setPlaying(p){ playing=p; $('#b-play').textContent=p?'Pause':'Play'; }
+$('#b-play').addEventListener('click',function(){ stepping=false; setPlaying(!playing); });
+$('#b-step').addEventListener('click',function(){ setPlaying(false); if(mode==='scan'&&scan.done) resetScan(0); if(mode==='bend'&&bendState.phase>3){bendState.phase=0;bendState.t=0;} stepping=true; });
+$('#b-restart').addEventListener('click',function(){ stepping=false; if(mode==='scan') resetScan(0); else {bendState.phase=0;bendState.t=0;bendState.hold=0;applyBend();} updateHud(); });
+$('#speed').addEventListener('change',speedNote);
+$('#explode').addEventListener('input',function(e){ explodeT=e.target.value/100; setExplode(explodeT); });
+$('#b-labels').addEventListener('click',function(e){ labelsOn=!labelsOn; e.currentTarget.setAttribute('aria-pressed',labelsOn?'true':'false'); });
+$('#b-head').addEventListener('click',function(){setView('head');});
+$('#b-rig').addEventListener('click',function(){setView('rig');});
+$('#tab-scan').addEventListener('click',function(){setMode('scan',true);});
+$('#tab-bend').addEventListener('click',function(){setMode('bend',true);});
+window.addEventListener('hashchange',function(){ var h=location.hash.replace('#',''); if((h==='scan'||h==='bend')&&h!==mode) setMode(h,false); });
+
+/* ---------- sizing, theme, loop ---------- */
+function resize(){ var w=stage.clientWidth, h=stage.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); mapDirty=true; }
+if(window.ResizeObserver){ new ResizeObserver(resize).observe(stage); new ResizeObserver(function(){mapDirty=true;}).observe(mapC); } else window.addEventListener('resize',resize);
+new MutationObserver(applyTheme).observe(root,{attributes:true,attributeFilter:['data-theme']});
+if(window.matchMedia){ var mq=window.matchMedia('(prefers-color-scheme: dark)'); if(mq.addEventListener) mq.addEventListener('change',applyTheme); }
+
+applyTheme(); resetScan(84); applyScan(); poseScan(); resize();
+select(null,true);
+var startHash=location.hash.replace('#','');
+setMode(startHash==='bend'?'bend':'scan',false);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(mode==='scan'){
+    if(scan.done){ if(playing){ scan.hold+=dt; if(scan.hold>4) resetScan(0); } }
+    else if(playing) tickScan(dt*speedScale());
+    else if(stepping) tickScan(dt*Math.max(scan.dur,0.2)/0.5);
+    poseScan(); if(mapDirty) drawMap();
+  } else {
+    if(playing) tickBend(dt*speedScale()); else if(stepping) tickBend(dt);
+  }
+  updateHud(); controls.update(); renderer.render(scene,camera); updateLabels();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__lump={scan:function(){return scan;},bend:function(){return bendState;},parts:parts};
+})();
+</script>
+<a href="../" style="position:fixed;right:12px;bottom:12px;z-index:50;font:500 13px system-ui,sans-serif;padding:7px 11px;border-radius:4px;background:#1D1A17;color:#F3EEE7;text-decoration:none">&larr; Lumen</a>
+</body>
+</html>

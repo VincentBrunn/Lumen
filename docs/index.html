@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen: an endoluminal palpation mapper</title>
+<meta name="description" content="Lumen is a three-axis robotic end effector that presses the wall of a lumen, measures force against depth, and stores a stiffness map. Open hardware, firmware and software.">
+<meta property="og:title" content="Lumen: an endoluminal palpation mapper">
+<meta property="og:description" content="A robotic end effector that turns palpation into a stored stiffness map.">
+<meta property="og:image" content="https://vincentbrunn.github.io/Lumen/media/img/hero-light-look.jpg">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <a class="lockup" href="./" aria-label="Lumen, home">
+    <svg viewBox="14 14 96 96" aria-hidden="true"><path d="M28 26V66A26 26 0 0 0 54 92H94" fill="none" stroke="#1D1A17" stroke-width="15" stroke-linecap="round"/><circle cx="64" cy="56" r="11" fill="#B5582F"/></svg>lumen
+  </a>
+  <nav class="main" aria-label="Main">
+    <a href="app/">App</a>
+    <a href="wiring/">Wiring</a>
+    <a href="concept/">Concept model</a>
+    <a href="#results">Results</a>
+    <a href="#documents">Report</a>
+    <a href="https://github.com/VincentBrunn/Lumen">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<div class="hero">
+  <div>
+    <p class="eyebrow">Endoluminal palpation mapper</p>
+    <h1>Palpation, turned into a map you can keep.</h1>
+    <p class="lede">Lumen is a three-axis robotic end effector. It presses the wall of a lumen at any point around its circumference and along its length, measures force against depth, and stores the result as a stiffness map.</p>
+    <div class="btns">
+      <a class="btn solid" href="app/">Open the app</a>
+      <a class="btn" href="https://github.com/VincentBrunn/Lumen">Source on GitHub</a>
+    </div>
+  </div>
+  <video src="media/hardware-demo.mp4" poster="media/img/poster-hardware.jpg" controls muted loop playsinline preload="metadata" aria-label="The machine homing, advancing, pressing, and scanning inside the phantom"></video>
+</div>
+
+<section id="results" style="padding-top:0;border-top:0">
+  <div class="stats" role="list" aria-label="Bench results">
+    <div class="stat" role="listitem"><b>11 / 12</b><span>placed inclusions found on hardware (95% CI 65–99%)</span></div>
+    <div class="stat" role="listitem"><b>0</b><span>false alarms</span></div>
+    <div class="stat" role="listitem"><b>3.2×</b><span>fewer presses than a full raster (560 vs 1,780)</span></div>
+    <div class="stat" role="listitem"><b>0.5 mm</b><span>location error of findings</span></div>
+    <div class="stat" role="listitem"><b>17 min</b><span>per adaptive scan of the section</span></div>
+  </div>
+  <p class="muted small" style="margin-top:16px;max-width:none">Bench results on a foam-lined phantom at about twice anatomical scale, as reported in the <a href="https://github.com/VincentBrunn/Lumen/blob/main/report/final-report.pdf">final report</a>. Forces are nominal (not calibrated against masses). A student prototype, not a medical device.</p>
+</section>
+
+<section>
+  <div class="two">
+    <div>
+      <p class="eyebrow">Why</p>
+      <h2>The finger exam is the only test that touches the wall, and it leaves no record.</h2>
+      <p class="muted">After treatment for rectal cancer, many patients are followed for years by endoscopy, MRI and digital rectal examination. The finger exam is subjective, examiners disagree, and nothing is stored to compare at the next visit. Imaging can quantify stiffness; the bedside palpation exam cannot.</p>
+      <p class="muted">Lumen is a low-cost proof of concept for the missing piece: a hands-free, repeatable press at a known location, recorded as stiffness relative to normal wall.</p>
+    </div>
+    <img src="media/img/hero-light-look.jpg" width="2560" height="1440" alt="Render of the machine: the probe shaft enters the phantom pipe on the left; the enclosure on the right holds the advance and rotation stages and the electronics" loading="lazy">
+  </div>
+</section>
+
+<section>
+  <div class="two">
+    <img src="media/img/probe-head-macro.jpg" width="2560" height="1440" alt="Render of the palpation head: a servo-driven rack pushes a dome tip radially out of the head" loading="lazy">
+    <div>
+      <p class="eyebrow">How it works</p>
+      <h2>Advance, rotate, press. Then only look closer where it matters.</h2>
+      <ol class="steps">
+        <li><div><h3>Position</h3><p>A stepper on a lead screw advances the probe 150 mm; a second turns the whole shaft through 360° on printed 4:1 gears.</p></div></li>
+        <li><div><h3>Press</h3><p>A servo-driven rack pushes a Ø10 mm dome tip into the wall, to 4 mm past contact or 4 N, whichever comes first.</p></div></li>
+        <li><div><h3>Measure</h3><p>A load cell carries the head and a magnetic encoder reads the pinion, so each press yields a stiffness: the slope of force against depth.</p></div></li>
+        <li><div><h3>Refine</h3><p>A coarse pass covers the wall. Only cells that read stiffer or softer than normal, plus a one-cell margin, are pressed again on a fine grid.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow">Explore</p>
+  <h2>Everything is here, and nothing needs an account.</h2>
+  <div class="cards">
+    <a class="card" href="app/">
+      <img src="media/img/app-live-refining.jpg" width="1600" height="900" alt="The Lumen app during a scan: a 3D view of the probe in the lumen beside the live stiffness map and a force-depth curve" loading="lazy">
+      <div class="body"><h3>The app</h3><p>Runs in the browser on a built-in simulator. In Chrome it also connects to the machine over Bluetooth.</p><div class="go">Open the app →</div></div>
+    </a>
+    <a class="card" href="wiring/">
+      <img src="media/img/card-wiring.jpg" width="1440" height="900" alt="The wiring sheet: title block and the full schematic of the machine" loading="lazy">
+      <div class="body"><h3>Wiring sheet</h3><p>Schematic with highlightable nets, the driver board hole by hole, cable schedule, and a 3D model of every wire.</p><div class="go">Open the wiring sheet →</div></div>
+    </a>
+    <a class="card" href="concept/">
+      <img src="media/img/card-concept.jpg" width="1440" height="900" alt="The concept model: a 3D view of the probe inside the phantom pipe beside a stiffness map" loading="lazy">
+      <div class="body"><h3>Concept model</h3><p>The interactive 3D model the design was built from: scan animation, exploded view and a live stiffness map.</p><div class="go">Open the concept model →</div></div>
+    </a>
+  </div>
+  <div class="vids">
+    <figure><video src="media/sim-scan.mp4" poster="media/img/poster-sim.jpg" controls muted playsinline preload="none"></video><figcaption><b>A full adaptive scan in the app.</b> Simulated data, about 9× speed.</figcaption></figure>
+    <figure><video src="media/assembly-142-steps.mp4" poster="media/img/poster-assembly.jpg" controls muted playsinline preload="none"></video><figcaption><b>Assembly in 142 steps.</b> Every step collision-checked in CAD.</figcaption></figure>
+    <figure><video src="media/launch-film.mp4" poster="media/img/poster-film.jpg" controls playsinline preload="none"></video><figcaption><b>Launch film.</b> Rendered in Blender from the CAD. Has music.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow">The machine</p>
+  <h2>Commodity parts, printed structure.</h2>
+  <table class="spec">
+    <tr><th>Advance</th><td>NEMA 17, T8 lead screw (8 mm lead), MGN12 rail. 150 mm travel, 400 microsteps/mm. Homes on a lever switch.</td></tr>
+    <tr><th>Rotate</th><td>NEMA 17 through printed 20T:80T gears; the shaft rides on six 608 bearings. 12,800 microsteps per revolution. Homes on a slotted optical sensor.</td></tr>
+    <tr><th>Press</th><td>MG90S servo, 15-tooth module-1 pinion and rack, Ø10 mm dome tip, 15 mm stroke.</td></tr>
+    <tr><th>Sense</th><td>5 kg bar load cell with HX711 (force); AS5600 12-bit magnetic encoder on the pinion (depth).</td></tr>
+    <tr><th>Control</th><td>ESP32-S3, two A4988 drivers. The browser plans the scan; the board executes moves and presses over Bluetooth Low Energy.</td></tr>
+    <tr><th>Phantom</th><td>4 in PVC pipe lined with 6.35 mm neoprene (wall bore 89.6 mm). Pockets hold hard, soft and normal inclusions at known positions.</td></tr>
+  </table>
+  <div class="btns">
+    <a class="btn" href="https://github.com/VincentBrunn/Lumen/tree/main/hardware">CAD, STLs and BOM</a>
+    <a class="btn" href="https://github.com/VincentBrunn/Lumen/tree/main/firmware">Firmware</a>
+    <a class="btn" href="bench/palp_bench.html">Bench control page</a>
+    <a class="btn" href="brand/">Brand sheet</a>
+  </div>
+</section>
+
+<section id="documents">
+  <p class="eyebrow">Documents</p>
+  <h2>Report, slides and the design record.</h2>
+  <ul class="docs">
+    <li><a href="https://github.com/VincentBrunn/Lumen/blob/main/report/final-report.pdf">Final report (PDF)</a><span>Significance, innovation, approach, simulated and hardware results</span></li>
+    <li><a href="https://github.com/VincentBrunn/Lumen/blob/main/report/final-presentation.pdf">Final presentation (PDF)</a><span>20 slides; the PowerPoint file is alongside it</span></li>
+    <li><a href="https://github.com/VincentBrunn/Lumen/blob/main/software/docs/study/REPORT.md">Simulated validation study</a><span>18,068 paired scans, every number traceable to the data</span></li>
+    <li><a href="https://github.com/VincentBrunn/Lumen/tree/main/design-history">Design history</a><span>Revisions A to K, the CAD audit, and what changed on the bench</span></li>
+    <li><a href="https://github.com/VincentBrunn/Lumen/blob/main/hardware/assembly/README.md">Assembly sequence</a><span>Nine stages, order rules and fastener counts</span></li>
+    <li><a href="https://github.com/VincentBrunn/Lumen/blob/main/report/pre-proposal.pdf">Pre-proposal (PDF)</a><span>The original one-page pitch and schematic</span></li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  <p>Lumen was built by Vincent Brunn with ME 571 Group 1 for ME 571 Medical Robotics at Boston University, Fall 2026.</p>
+  <p>A student prototype, not a medical device. Code and design files are released under the MIT License.</p>
+</footer>
+
+</div>
+</body>
+</html>

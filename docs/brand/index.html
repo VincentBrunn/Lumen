@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen brand sheet</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+.board{background:var(--linen);border-radius:20px;padding:clamp(28px,5vw,64px);display:flex;align-items:center;justify-content:center;min-height:260px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:24px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:24px}
+.big{font:700 clamp(64px,11vw,140px)/1 "Manrope",sans-serif;letter-spacing:-.05em;display:inline-flex;align-items:baseline;gap:.3em}
+.big svg{height:.74em;width:.74em}
+.sw{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bone)}
+.sw i{display:block;height:92px}
+.sw div{padding:12px 14px 14px;font-size:14.5px}
+.sw b{display:block;font-weight:600;font-size:16px}
+.sw code{font:500 13.5px ui-monospace,Menlo,monospace;color:var(--stone)}
+.sw span{display:block;color:var(--stone);margin-top:4px;line-height:1.35}
+.scale{height:44px;border-radius:10px;background:linear-gradient(90deg,#4F7C78,#9FB5AF,#EBE4DA,#D99A6C,#B5582F);margin-top:18px}
+.scale-l{display:flex;justify-content:space-between;font-size:14.5px;color:var(--stone);margin-top:8px}
+.type p{max-width:none}
+.rule{font-size:16px;color:var(--stone)}
+.rule li{margin:.35em 0}
+pre{background:var(--linen);border-radius:12px;padding:16px 18px;overflow:auto;font:500 13.5px/1.5 ui-monospace,Menlo,monospace;margin:18px 0 0}
+@media(max-width:800px){.grid3,.grid2{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.grid3,.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="lockup" href="../" aria-label="Lumen, home"><svg viewBox="14 14 96 96" aria-hidden="true"><path d="M28 26V66A26 26 0 0 0 54 92H94" fill="none" stroke="#1D1A17" stroke-width="15" stroke-linecap="round"/><circle cx="64" cy="56" r="11" fill="#B5582F"/></svg>lumen</a>
+  <nav class="main" aria-label="Main"><a href="../">Home</a><a href="../app/">App</a><a href="https://github.com/VincentBrunn/Lumen/tree/main/media/logo">Logo files</a></nav>
+</header>
+
+<main>
+<section style="border-top:0;padding-top:clamp(20px,4vw,48px)">
+  <p class="eyebrow">Brand sheet</p>
+  <h1 style="max-width:20ch">Warm and human, with the precision showing.</h1>
+  <p class="lede">Lumen is positioned as a robotics platform: palpation end effectors for any arm, with the rectal exam as the first application. The identity is a mark, a wordmark, a light palette and one typeface.</p>
+  <div class="board" style="margin-top:28px">
+    <span class="big" role="img" aria-label="Lumen lockup"><svg viewBox="14 14 96 96" aria-hidden="true"><path d="M28 26V66A26 26 0 0 0 54 92H94" fill="none" stroke="#1D1A17" stroke-width="15" stroke-linecap="round"/><circle cx="64" cy="56" r="11" fill="#B5582F"/></svg>lumen</span>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow">Mark</p>
+  <h2>A corner, and a point of contact.</h2>
+  <p class="muted">Two equal arms joined by a round corner, with a dot inside the bend. Read it as a lumen wall with the tip touching it, or as a lowercase l with light in it. It stands alone as the app icon.</p>
+  <div class="grid3">
+    <div class="board"><svg width="150" height="150" viewBox="0 0 120 120" role="img" aria-label="Mark in colour"><path d="M28 26V66A26 26 0 0 0 54 92H94" fill="none" stroke="#1D1A17" stroke-width="15" stroke-linecap="round"/><circle cx="64" cy="56" r="11" fill="#B5582F"/></svg></div>
+    <div class="board" style="background:var(--bone);border:1px solid var(--line)"><svg width="150" height="150" viewBox="0 0 120 120" role="img" aria-label="Mark in one colour"><path d="M28 26V66A26 26 0 0 0 54 92H94" fill="none" stroke="#1D1A17" stroke-width="15" stroke-linecap="round"/><circle cx="64" cy="56" r="11" fill="#1D1A17"/></svg></div>
+    <div class="board"><svg width="150" height="150" viewBox="0 0 120 120" role="img" aria-label="App icon"><rect width="120" height="120" rx="26" fill="#F3EEE7"/><g transform="translate(18 18) scale(.7)"><path d="M28 26V66A26 26 0 0 0 54 92H94" fill="none" stroke="#1D1A17" stroke-width="15" stroke-linecap="round"/><circle cx="64" cy="56" r="11" fill="#B5582F"/></g></svg></div>
+  </div>
+  <pre>&lt;svg viewBox="0 0 120 120"&gt;
+  &lt;path d="M28 26 V66 A26 26 0 0 0 54 92 H94" fill="none"
+        stroke="#1D1A17" stroke-width="15" stroke-linecap="round"/&gt;
+  &lt;circle cx="64" cy="56" r="11" fill="#B5582F"/&gt;
+&lt;/svg&gt;</pre>
+</section>
+
+<section>
+  <p class="eyebrow">Wordmark and lockup</p>
+  <h2>Lowercase, bold, no second dot.</h2>
+  <ul class="rule">
+    <li><b>Wordmark:</b> "lumen" in Manrope 700, tracking −0.05 em. The weight was chosen because its stems match the mark's stroke.</li>
+    <li><b>Lockup:</b> mark height equals the ascender height of the "l"; the gap is 0.30 × that height; the mark sits on the baseline.</li>
+    <li>The wordmark is plain text with no dot of its own. The only dot is in the mark.</li>
+    <li>Graphite is for text and the mark. It is never a background. There are no dark grounds.</li>
+  </ul>
+</section>
+
+<section>
+  <p class="eyebrow">Palette</p>
+  <h2>Light only. Orange in small doses.</h2>
+  <div class="grid3">
+    <div class="sw"><i style="background:#F3EEE7"></i><div><b>Bone</b><code>#F3EEE7</code><span>Ground</span></div></div>
+    <div class="sw"><i style="background:#EBE4DA"></i><div><b>Linen</b><code>#EBE4DA</code><span>Surfaces, cards</span></div></div>
+    <div class="sw"><i style="background:#C9BEB0"></i><div><b>Sand</b><code>#C9BEB0</code><span>Lines (light lines <code>#DDD4C8</code>)</span></div></div>
+    <div class="sw"><i style="background:#5F574F"></i><div><b>Stone</b><code>#5F574F</code><span>Muted text, emphasis boxes</span></div></div>
+    <div class="sw"><i style="background:#1D1A17"></i><div><b>Graphite</b><code>#1D1A17</code><span>Text and the mark</span></div></div>
+    <div class="sw"><i style="background:linear-gradient(90deg,#B5582F 50%,#9C4A27 50%)"></i><div><b>Clay / Clay deep</b><code>#B5582F / #9C4A27</code><span>The dot, large numerals, chart highlights / small accent text (5.3:1 on Bone)</span></div></div>
+  </div>
+  <h3 style="margin-top:36px">Stiffness map scale</h3>
+  <div class="scale" role="img" aria-label="Colour scale from teal through linen to clay"></div>
+  <div class="scale-l"><span>softer · <code>#4F7C78</code></span><span>normal · <code>#EBE4DA</code></span><span>stiffer · <code>#B5582F</code></span></div>
+</section>
+
+<section class="type">
+  <p class="eyebrow">Type</p>
+  <h2>Instrument Sans throughout.</h2>
+  <div class="grid2">
+    <div class="board" style="display:block;min-height:0"><p style="font-weight:600;font-size:34px;line-height:1.1;letter-spacing:-.02em;margin:0 0 10px">Headings, 600</p><p style="margin:0 0 10px">Body, 400. Stiffness is reported relative to normal wall: stiffer than normal, softer than normal.</p><p style="font-weight:500;font-variant-numeric:tabular-nums;margin:0">Data, 500 tabular · 11 / 12 · 3.2× · 0.5 mm</p></div>
+    <div class="board" style="display:block;min-height:0"><p class="muted" style="margin:0 0 10px">Used for the presentation, the app chrome in the brand theme and this site. Manrope 700 appears only inside the wordmark.</p><p class="muted" style="margin:0">Both are open fonts under the SIL Open Font License.</p></div>
+  </div>
+</section>
+</main>
+
+<footer><p>Identity decided 7 December 2026. Logo files: <a href="https://github.com/VincentBrunn/Lumen/tree/main/media/logo">media/logo</a> in the repository.</p></footer>
+</div>
+</body>
+</html>
